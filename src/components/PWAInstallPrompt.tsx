@@ -26,7 +26,7 @@ export const PWAInstallPrompt: React.FC = () => {
       setIsInstalled(true);
       setIsInstallable(false);
       setDeferredPrompt(null);
-      toast.success('College Life Manager installed successfully! 🎉');
+      toast.success('Campus Nexus installed successfully! 🎉');
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
@@ -62,12 +62,10 @@ export const PWAInstallPrompt: React.FC = () => {
     <div className="bg-gradient-to-r from-purple-900/90 via-indigo-900/90 to-slate-900/90 backdrop-blur-xl border-b border-purple-500/30 text-white px-4 py-2.5 shadow-lg transition-all animate-fade-in">
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 text-xs sm:text-sm">
         <div className="flex items-center gap-2.5 font-medium">
-          <div className="p-1.5 bg-purple-500/20 rounded-lg border border-purple-400/30">
-            <Smartphone className="h-4 w-4 text-purple-300" />
-          </div>
+          <img src="/campus-nexus-logo.png" alt="Campus Nexus" className="h-6 w-6 rounded-md object-cover" />
           <div>
-            <span className="font-bold text-white">Install Campus App</span>
-            <span className="hidden sm:inline text-purple-200 ml-1.5 opacity-90">— Download College Life Manager for fast offline access</span>
+            <span className="font-bold text-white">Install Campus Nexus</span>
+            <span className="hidden sm:inline text-purple-200 ml-1.5 opacity-90">— Download app for fast offline access</span>
           </div>
         </div>
 

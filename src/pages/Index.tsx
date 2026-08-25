@@ -66,8 +66,8 @@ const Index: React.FC = () => {
     return (
       <div className="min-h-screen bg-slate-900 dark:bg-[#0b0f19] flex items-center justify-center">
         <div className="text-center space-y-3">
-          <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-indigo-500 mx-auto"></div>
-          <p className="text-slate-300 dark:text-slate-400 text-xs font-semibold">Loading CampusHub Enterprise...</p>
+          <img src="/campus-nexus-logo.png" alt="Campus Nexus" className="h-12 w-12 rounded-xl mx-auto object-cover animate-pulse" />
+          <p className="text-slate-300 dark:text-slate-400 text-xs font-semibold">Loading Campus Nexus...</p>
         </div>
       </div>
     );

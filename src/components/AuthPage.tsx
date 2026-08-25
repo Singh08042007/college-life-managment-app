@@ -41,7 +41,7 @@ const AuthPage = () => {
       if (error) {
         toast.error(error.message);
       } else {
-        toast.success('Welcome back to Campus Hub!');
+        toast.success('Welcome back to Campus Nexus!');
         navigate('/');
       }
     } catch (error) {
@@ -101,16 +101,16 @@ const AuthPage = () => {
       <div className="relative z-10 w-full max-w-md space-y-6">
         {/* Brand Header */}
         <div className="text-center space-y-3">
-          <div className="inline-flex items-center justify-center p-3 bg-gradient-to-br from-purple-500 via-purple-600 to-pink-600 rounded-2xl shadow-xl shadow-purple-500/25 animate-float">
-            <GraduationCap className="h-10 w-10 text-white" />
+          <div className="inline-flex items-center justify-center p-1 bg-gradient-to-br from-indigo-500 via-purple-600 to-pink-600 rounded-2xl shadow-xl shadow-purple-500/25 animate-float ring-2 ring-purple-400/30">
+            <img src="/campus-nexus-logo.png" alt="Campus Nexus Logo" className="h-16 w-16 rounded-xl object-cover" />
           </div>
           <div>
             <h1 className="text-3xl font-extrabold text-white tracking-tight bg-gradient-to-r from-white via-purple-100 to-pink-200 bg-clip-text text-transparent">
-              College Life Manager
+              Campus Nexus
             </h1>
             <p className="text-sm text-purple-200/75 mt-1 flex items-center justify-center gap-1.5 font-medium">
               <Sparkles className="h-4 w-4 text-purple-400" />
-              Your all-in-one smart academic & student companion
+              Your all-in-one smart student operating system
             </p>
           </div>
         </div>

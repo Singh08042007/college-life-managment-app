@@ -1,11 +1,10 @@
-const CACHE_NAME = 'campushub-v1';
+const CACHE_NAME = 'campus-nexus-v1';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/favicon.ico',
-  '/pwa-192x192.png',
-  '/pwa-512x512.png'
+  '/campus-nexus-logo.png',
+  '/logo.png'
 ];
 
 // Service Worker Install Event - Cache Static Assets

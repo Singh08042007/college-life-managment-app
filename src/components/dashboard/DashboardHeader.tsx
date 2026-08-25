@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Menu, Search, Command, Clock, CheckCircle2 } from 'lucide-react';
+import { Menu, X, Search, Command, Clock, CheckCircle2 } from 'lucide-react';
 import ThemeSelector from '../ThemeSelector';
 
 interface DashboardHeaderProps {
@@ -51,9 +51,18 @@ const DashboardHeader = ({
             size="sm"
             onClick={onMobileMenuToggle}
             className="md:hidden h-9 w-9 p-0 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl"
+            aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
           >
-            <Menu className="h-5 w-5" />
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
+
+          {/* Mobile Brand Title */}
+          <div className="flex md:hidden items-center gap-2">
+            <img src="/campus-nexus-logo.png" alt="Campus Nexus" className="h-7 w-7 rounded-lg object-cover" />
+            <span className="font-bold text-sm bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
+              Campus Nexus
+            </span>
+          </div>
 
           {/* Live Date / Time Clock */}
           <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700/60 rounded-xl text-xs text-slate-600 dark:text-slate-300 font-medium">

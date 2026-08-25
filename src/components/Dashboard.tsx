@@ -172,21 +172,31 @@ const Dashboard = ({ user, session }: DashboardProps) => {
           onSignOut={handleSignOut}
         />
 
-        {/* Mobile Navigation Drawer */}
+        {/* Mobile Navigation Drawer Overlay */}
         {mobileMenuOpen && (
-          <div className="md:hidden bg-slate-900 border-b border-slate-800 p-3 space-y-2">
-            <Sidebar
-              activeTab={activeTab}
-              onTabChange={(tab) => {
-                setActiveTab(tab);
-                setMobileMenuOpen(false);
-              }}
-              profile={profile}
-              userEmail={user.email || ''}
-              onSignOut={handleSignOut}
-              isCollapsed={false}
-              onToggleCollapse={() => {}}
+          <div className="md:hidden fixed inset-0 z-50 flex animate-fade-in">
+            {/* Backdrop */}
+            <div 
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs transition-opacity"
+              onClick={() => setMobileMenuOpen(false)}
             />
+            {/* Drawer Container */}
+            <div className="relative z-50 w-72 max-w-[85vw] h-full bg-white dark:bg-[#0b0f19] shadow-2xl border-r border-slate-200 dark:border-slate-800/80">
+              <Sidebar
+                activeTab={activeTab}
+                onTabChange={(tab) => {
+                  setActiveTab(tab);
+                  setMobileMenuOpen(false);
+                }}
+                profile={profile}
+                userEmail={user.email || ''}
+                onSignOut={handleSignOut}
+                isCollapsed={false}
+                onToggleCollapse={() => setMobileMenuOpen(false)}
+                isMobile={true}
+                onMobileClose={() => setMobileMenuOpen(false)}
+              />
+            </div>
           </div>
         )}
 

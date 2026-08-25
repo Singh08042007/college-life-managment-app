@@ -1,7 +1,7 @@
 {
-  "name": "College Life Manager",
-  "short_name": "CampusHub",
-  "description": "Your all-in-one smart academic & student companion app for tasks, GPA tracking, budget, and study sessions.",
+  "name": "Campus Nexus",
+  "short_name": "Campus Nexus",
+  "description": "Your ultimate all-in-one student OS for tasks, CGPA tracking, budget management, and campus collaboration.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "any",
@@ -9,15 +9,15 @@
   "theme_color": "#4f46e5",
   "icons": [
     {
-      "src": "/pwa-icon.svg",
-      "sizes": "192x192 512x512",
-      "type": "image/svg+xml",
+      "src": "/campus-nexus-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/pwa-icon.svg",
+      "src": "/campus-nexus-logo.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "maskable"
     }
   ],
