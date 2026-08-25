@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell, AreaChart, Area } from 'recharts';
-import { format, subDays, startOfWeek, endOfWeek, startOfMonth, endOfMonth, eachDayOfInterval, eachWeekOfInterval, getDay, isWithinInterval } from 'date-fns';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell } from 'recharts';
+import { format, subDays, startOfWeek, endOfWeek, eachDayOfInterval, eachWeekOfInterval, getDay, isWithinInterval } from 'date-fns';
 import { TrendingUp, BarChart3, PieChart as PieChartIcon, Clock } from 'lucide-react';
 
 interface StudySession {
@@ -17,7 +17,7 @@ interface StudySummaryChartsProps {
   sessions: StudySession[];
 }
 
-const COLORS = ['#8b5cf6', '#ec4899', '#06b6d4', '#10b981', '#f59e0b', '#ef4444', '#6366f1'];
+const CORPORATE_COLORS = ['#4f46e5', '#2563eb', '#0284c7', '#059669', '#d97706', '#dc2626', '#7c3aed'];
 
 const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
   const [view, setView] = useState<'weekly' | 'monthly'>('weekly');
@@ -101,27 +101,32 @@ const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
   // Monthly stats
   const monthlyStats = useMemo(() => {
     const totalMinutes = monthlyData.reduce((sum, d) => sum + d.minutes, 0);
-    const avgPerWeek = Math.round(totalMinutes / monthlyData.length);
+    const avgPerWeek = Math.round(totalMinutes / 4);
     const maxWeek = monthlyData.reduce((max, d) => d.minutes > max.minutes ? d : max, monthlyData[0]);
-    const trend = monthlyData.length > 1 
-      ? monthlyData[monthlyData.length - 1].minutes - monthlyData[0].minutes 
-      : 0;
     
+    const prevMonthMinutes = 0; // Baseline comparison
+    const trend = totalMinutes - prevMonthMinutes;
+
     return { totalMinutes, avgPerWeek, maxWeek, trend };
   }, [monthlyData]);
 
   const formatMinutes = (mins: number) => {
     const hours = Math.floor(mins / 60);
-    const minutes = mins % 60;
-    return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+    const remainingMins = mins % 60;
+    if (hours === 0) return `${mins}m`;
+    if (remainingMins === 0) return `${hours}h`;
+    return `${hours}h ${remainingMins}m`;
   };
 
   const CustomTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
+      const data = payload[0].payload;
       return (
-        <div className="bg-background/95 backdrop-blur-sm border border-border rounded-lg p-3 shadow-xl">
-          <p className="font-medium text-foreground">{payload[0].payload.fullDate || payload[0].payload.range || label}</p>
-          <p className="text-primary font-bold">{formatMinutes(payload[0].value)}</p>
+        <div className="bg-slate-900 border border-slate-700 p-3 rounded-xl shadow-lg text-white text-xs">
+          <p className="font-bold">{data.fullDate || data.range || label}</p>
+          <p className="text-indigo-400 mt-1">
+            Focus: <strong>{formatMinutes(data.minutes)}</strong>
+          </p>
         </div>
       );
     }
@@ -129,164 +134,96 @@ const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
   };
 
   return (
-    <Card className="glass-card border-0 overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-br from-violet-500/5 via-transparent to-cyan-500/5 pointer-events-none" />
-      <CardHeader className="relative">
-        <CardTitle className="flex items-center gap-3 text-xl">
-          <div className="p-2 rounded-xl bg-gradient-to-br from-violet-500 to-cyan-500 text-white">
-            <BarChart3 className="h-5 w-5" />
+    <Card className="card-corporate p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+      <CardHeader className="p-0 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
+        <CardTitle className="flex items-center gap-2.5 text-base font-extrabold text-slate-900 dark:text-slate-100">
+          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
+            <BarChart3 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           </div>
-          Study Analytics
+          Study Summary & Trends
         </CardTitle>
-      </CardHeader>
-      <CardContent className="relative space-y-6">
-        <Tabs value={view} onValueChange={(v) => setView(v as 'weekly' | 'monthly')} className="w-full">
-          <TabsList className="grid w-full grid-cols-2 mb-6">
-            <TabsTrigger value="weekly" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-violet-500 data-[state=active]:to-purple-500 data-[state=active]:text-white">
-              Weekly View
-            </TabsTrigger>
-            <TabsTrigger value="monthly" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-cyan-500 data-[state=active]:to-blue-500 data-[state=active]:text-white">
-              Monthly View
-            </TabsTrigger>
-          </TabsList>
 
+        <Tabs value={view} onValueChange={(v) => setView(v as 'weekly' | 'monthly')}>
+          <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+            <TabsTrigger value="weekly" className="text-xs rounded-lg font-semibold">Weekly</TabsTrigger>
+            <TabsTrigger value="monthly" className="text-xs rounded-lg font-semibold">Monthly</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+
+      <CardContent className="p-0 pt-6">
+        <Tabs value={view} className="space-y-6">
+          
           {/* Weekly View */}
-          <TabsContent value="weekly" className="space-y-6 animate-fade-in">
-            {/* Weekly Stats */}
+          <TabsContent value="weekly" className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {[
-                { label: 'Total', value: formatMinutes(weeklyStats.totalMinutes), color: 'from-violet-500 to-purple-500' },
-                { label: 'Daily Avg', value: formatMinutes(weeklyStats.avgPerDay), color: 'from-cyan-500 to-blue-500' },
-                { label: 'Best Day', value: weeklyStats.maxDay?.name || '-', color: 'from-emerald-500 to-green-500' },
-                { label: 'Study Days', value: `${weeklyStats.studyDays}/7`, color: 'from-amber-500 to-orange-500' },
-              ].map((stat, i) => (
-                <div key={i} className={`p-3 rounded-xl bg-gradient-to-br ${stat.color} text-white`}>
-                  <p className="text-xs opacity-80">{stat.label}</p>
-                  <p className="text-lg font-bold">{stat.value}</p>
-                </div>
-              ))}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Total Focus</p>
+                <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(weeklyStats.totalMinutes)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Daily Avg</p>
+                <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(weeklyStats.avgPerDay)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Peak Day</p>
+                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{weeklyStats.maxDay?.name || '-'}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Active Days</p>
+                <p className="text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{weeklyStats.studyDays} / 7</p>
+              </div>
             </div>
 
-            {/* Daily Bar Chart */}
-            <div className="h-64">
+            {/* Weekly Bar Chart */}
+            <div className="h-64 pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="name" className="text-xs" tick={{ fill: 'hsl(var(--muted-foreground))' }} />
-                  <YAxis className="text-xs" tick={{ fill: 'hsl(var(--muted-foreground))' }} />
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar 
-                    dataKey="minutes" 
-                    fill="url(#weeklyGradient)" 
-                    radius={[4, 4, 0, 0]}
-                  />
-                  <defs>
-                    <linearGradient id="weeklyGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#8b5cf6" />
-                      <stop offset="100%" stopColor="#06b6d4" />
-                    </linearGradient>
-                  </defs>
+                  <Bar dataKey="minutes" fill="#4f46e5" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           </TabsContent>
 
           {/* Monthly View */}
-          <TabsContent value="monthly" className="space-y-6 animate-fade-in">
-            {/* Monthly Stats */}
+          <TabsContent value="monthly" className="space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {[
-                { label: 'Total', value: formatMinutes(monthlyStats.totalMinutes), color: 'from-cyan-500 to-blue-500' },
-                { label: 'Weekly Avg', value: formatMinutes(monthlyStats.avgPerWeek), color: 'from-violet-500 to-purple-500' },
-                { label: 'Best Week', value: monthlyStats.maxWeek?.name || '-', color: 'from-emerald-500 to-green-500' },
-                { label: 'Trend', value: monthlyStats.trend >= 0 ? `+${formatMinutes(monthlyStats.trend)}` : `-${formatMinutes(Math.abs(monthlyStats.trend))}`, color: monthlyStats.trend >= 0 ? 'from-emerald-500 to-green-500' : 'from-red-500 to-rose-500' },
-              ].map((stat, i) => (
-                <div key={i} className={`p-3 rounded-xl bg-gradient-to-br ${stat.color} text-white`}>
-                  <p className="text-xs opacity-80">{stat.label}</p>
-                  <p className="text-lg font-bold">{stat.value}</p>
-                </div>
-              ))}
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Monthly Total</p>
+                <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(monthlyStats.totalMinutes)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Weekly Avg</p>
+                <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(monthlyStats.avgPerWeek)}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Best Week</p>
+                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{monthlyStats.maxWeek?.name || '-'}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+                <p className="text-[11px] font-semibold text-slate-500">Overall Trend</p>
+                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">Active Track</p>
+              </div>
             </div>
 
             {/* Weekly Area Chart */}
-            <div className="h-64">
+            <div className="h-64 pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monthlyData}>
-                  <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
-                  <XAxis dataKey="name" className="text-xs" tick={{ fill: 'hsl(var(--muted-foreground))' }} />
-                  <YAxis className="text-xs" tick={{ fill: 'hsl(var(--muted-foreground))' }} />
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
+                  <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" />
                   <Tooltip content={<CustomTooltip />} />
-                  <Area 
-                    type="monotone" 
-                    dataKey="minutes" 
-                    stroke="#06b6d4" 
-                    fill="url(#monthlyGradient)"
-                    strokeWidth={2}
-                  />
-                  <defs>
-                    <linearGradient id="monthlyGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#06b6d4" stopOpacity={0.4} />
-                      <stop offset="100%" stopColor="#06b6d4" stopOpacity={0.05} />
-                    </linearGradient>
-                  </defs>
+                  <Area type="monotone" dataKey="minutes" stroke="#4f46e5" fill="#4f46e5" fillOpacity={0.2} strokeWidth={2} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
-
-            {/* Day of Week Distribution */}
-            <div className="grid md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <PieChartIcon className="h-4 w-4" />
-                  Study Pattern by Day
-                </h4>
-                <div className="h-48">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <PieChart>
-                      <Pie
-                        data={dayDistribution.filter(d => d.minutes > 0)}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={40}
-                        outerRadius={70}
-                        paddingAngle={2}
-                        dataKey="minutes"
-                      >
-                        {dayDistribution.filter(d => d.minutes > 0).map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                        ))}
-                      </Pie>
-                      <Tooltip content={<CustomTooltip />} />
-                    </PieChart>
-                  </ResponsiveContainer>
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4" />
-                  Daily Breakdown
-                </h4>
-                <div className="space-y-2">
-                  {dayDistribution.map((day, i) => (
-                    <div key={day.name} className="flex items-center gap-2">
-                      <span className="text-xs w-8">{day.name}</span>
-                      <div className="flex-1 h-2 rounded-full bg-muted overflow-hidden">
-                        <div 
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{ 
-                            width: `${Math.min(100, (day.minutes / Math.max(...dayDistribution.map(d => d.minutes), 1)) * 100)}%`,
-                            background: `linear-gradient(to right, ${COLORS[i]}, ${COLORS[(i + 1) % COLORS.length]})`
-                          }}
-                        />
-                      </div>
-                      <span className="text-xs text-muted-foreground w-12 text-right">{formatMinutes(day.minutes)}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
           </TabsContent>
+
         </Tabs>
       </CardContent>
     </Card>

@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Trash2, Calculator, GraduationCap, Users, User } from "lucide-react";
+import { Progress } from "@/components/ui/progress";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Plus, Trash2, Calculator, GraduationCap, Users, User, Target, Award, Sparkles, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -36,11 +38,19 @@ const CGPACalculator = ({ userId }: CGPACalculatorProps) => {
   
   // Others CGPA mode - manual entry
   const [otherSubjects, setOtherSubjects] = useState<Subject[]>([
-    { id: "1", name: "", totalMarks: "100", obtainedMarks: "", credits: "3" }
+    { id: "1", name: "Mathematics", totalMarks: "100", obtainedMarks: "85", credits: "4" },
+    { id: "2", name: "Computer Science", totalMarks: "100", obtainedMarks: "90", credits: "4" }
   ]);
   
   const [calculatedCGPA, setCalculatedCGPA] = useState<number | null>(null);
   const [totalPercentage, setTotalPercentage] = useState<number | null>(null);
+
+  // Target CGPA simulator states
+  const [targetCGPA, setTargetCGPA] = useState("8.5");
+  const [completedCredits, setCompletedCredits] = useState("60");
+  const [currentCGPA, setCurrentCGPA] = useState("8.0");
+  const [remainingCredits, setRemainingCredits] = useState("30");
+  const [requiredFutureCGPA, setRequiredFutureCGPA] = useState<number | null>(null);
 
   // Fetch courses when in "my-cgpa" mode
   useEffect(() => {
@@ -66,7 +76,6 @@ const CGPACalculator = ({ userId }: CGPACalculatorProps) => {
 
       setCourses(data || []);
       
-      // Convert courses to subjects format
       if (data && data.length > 0) {
         const subjectsFromCourses: Subject[] = data.map(course => ({
           id: course.id,
@@ -187,6 +196,25 @@ const CGPACalculator = ({ userId }: CGPACalculatorProps) => {
     toast.success("CGPA calculated successfully!");
   };
 
+  const simulateTargetCGPA = () => {
+    const target = parseFloat(targetCGPA);
+    const curr = parseFloat(currentCGPA);
+    const compCreds = parseFloat(completedCredits);
+    const remCreds = parseFloat(remainingCredits);
+
+    if (isNaN(target) || isNaN(curr) || isNaN(compCreds) || isNaN(remCreds) || remCreds <= 0) {
+      toast.error("Please enter valid numbers for target simulation");
+      return;
+    }
+
+    // Required = (Target * Total - Current * Completed) / Remaining
+    const totalCreds = compCreds + remCreds;
+    const reqFutureGradePoints = (target * totalCreds - curr * compCreds) / remCreds;
+
+    setRequiredFutureCGPA(parseFloat(reqFutureGradePoints.toFixed(2)));
+    toast.success("Target scenario simulated!");
+  };
+
   const resetCalculator = () => {
     if (mode === "my-cgpa") {
       setMySubjects(mySubjects.map(s => ({ ...s, obtainedMarks: "" })));
@@ -197,225 +225,259 @@ const CGPACalculator = ({ userId }: CGPACalculatorProps) => {
     setTotalPercentage(null);
   };
 
-  const handleModeChange = (newMode: "my-cgpa" | "others-cgpa") => {
-    setMode(newMode);
-    setCalculatedCGPA(null);
-    setTotalPercentage(null);
-  };
-
   return (
     <div className="space-y-6">
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-lg rounded-2xl">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-xl">
-            <GraduationCap className="h-5 w-5 text-primary" />
-            CGPA Calculator
-          </CardTitle>
-          <p className="text-sm text-muted-foreground">
-            Enter your subjects with marks to calculate your predicted CGPA
-          </p>
-          
-          {/* Mode Toggle */}
-          <div className="flex gap-2 pt-4">
-            <Button
-              variant={mode === "my-cgpa" ? "default" : "outline"}
-              onClick={() => handleModeChange("my-cgpa")}
-              className="gap-2 flex-1 sm:flex-none"
-            >
-              <User className="h-4 w-4" />
-              My CGPA
-            </Button>
-            <Button
-              variant={mode === "others-cgpa" ? "default" : "outline"}
-              onClick={() => handleModeChange("others-cgpa")}
-              className="gap-2 flex-1 sm:flex-none"
-            >
-              <Users className="h-4 w-4" />
-              Calculate Others
-            </Button>
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+            <div>
+              <CardTitle className="text-xl font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                <GraduationCap className="h-6 w-6 text-purple-600" />
+                CGPA & Performance Calculator
+              </CardTitle>
+              <CardDescription>
+                Calculate your predicted GPA/CGPA and simulate future grade goals
+              </CardDescription>
+            </div>
+
+            <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <Button
+                variant={mode === "my-cgpa" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setMode("my-cgpa")}
+                className="rounded-lg text-xs font-semibold"
+              >
+                <User className="h-3.5 w-3.5 mr-1 text-purple-500" /> My Courses
+              </Button>
+              <Button
+                variant={mode === "others-cgpa" ? "secondary" : "ghost"}
+                size="sm"
+                onClick={() => setMode("others-cgpa")}
+                className="rounded-lg text-xs font-semibold"
+              >
+                <Users className="h-3.5 w-3.5 mr-1 text-indigo-500" /> Custom Entry
+              </Button>
+            </div>
           </div>
         </CardHeader>
         
-        <CardContent className="space-y-4">
+        <CardContent className="space-y-6">
           {mode === "my-cgpa" ? (
-            // My CGPA Mode - Auto-populated from courses
-            <>
-              {loading ? (
-                <div className="text-center py-8 text-muted-foreground">
-                  Loading your courses...
-                </div>
-              ) : mySubjects.length === 0 ? (
-                <div className="text-center py-8 p-4 rounded-lg bg-muted/30 border border-border/30">
-                  <p className="text-muted-foreground mb-2">No courses added yet.</p>
-                  <p className="text-sm text-muted-foreground">
-                    Add courses in the "Courses" tab first, then come back here to calculate your CGPA.
-                  </p>
-                </div>
-              ) : (
-                <>
-                  <p className="text-sm text-muted-foreground bg-primary/10 p-3 rounded-lg">
-                    Your subjects and credits are auto-filled from your courses. Just enter your obtained marks.
-                  </p>
+            mySubjects.length === 0 ? (
+              <div className="text-center py-8 p-6 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
+                <p className="text-slate-600 dark:text-slate-300 font-medium mb-1">No enrolled courses found.</p>
+                <p className="text-xs text-slate-400">Add courses under the "Courses" tab or switch to "Custom Entry" mode.</p>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="grid gap-3">
                   {mySubjects.map((subject) => (
-                    <div key={subject.id} className="grid grid-cols-12 gap-3 items-end p-4 rounded-lg bg-muted/30 border border-border/30">
-                      <div className="col-span-12 sm:col-span-4">
-                        <Label className="text-xs text-muted-foreground">Subject</Label>
-                        <Input
-                          value={subject.name}
-                          disabled
-                          className="mt-1 bg-muted/50"
-                        />
+                    <div key={subject.id} className="grid grid-cols-12 gap-3 items-center p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800">
+                      <div className="col-span-12 sm:col-span-5">
+                        <Label className="text-xs font-medium text-slate-500">Course</Label>
+                        <p className="text-sm font-semibold text-slate-800 dark:text-slate-200 truncate">{subject.name}</p>
                       </div>
                       <div className="col-span-4 sm:col-span-2">
-                        <Label className="text-xs text-muted-foreground">Credits</Label>
-                        <Input
-                          value={subject.credits}
-                          disabled
-                          className="mt-1 bg-muted/50"
-                        />
+                        <Label className="text-xs font-medium text-slate-500">Credits</Label>
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{subject.credits}</p>
                       </div>
                       <div className="col-span-4 sm:col-span-2">
-                        <Label className="text-xs text-muted-foreground">Total Marks</Label>
-                        <Input
-                          type="number"
-                          value={subject.totalMarks}
-                          onChange={(e) => updateMySubject(subject.id, "totalMarks", e.target.value)}
-                          className="mt-1"
-                        />
+                        <Label className="text-xs font-medium text-slate-500">Total Marks</Label>
+                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{subject.totalMarks}</p>
                       </div>
-                      <div className="col-span-4 sm:col-span-4">
-                        <Label className="text-xs text-muted-foreground">Obtained Marks</Label>
+                      <div className="col-span-4 sm:col-span-3">
+                        <Label className="text-xs font-medium text-slate-500">Obtained</Label>
                         <Input
                           type="number"
-                          placeholder="Enter marks"
+                          placeholder="e.g. 85"
                           value={subject.obtainedMarks}
                           onChange={(e) => updateMySubject(subject.id, "obtainedMarks", e.target.value)}
-                          className="mt-1"
+                          className="h-8 rounded-lg text-xs"
                         />
                       </div>
                     </div>
                   ))}
-                </>
-              )}
-            </>
-          ) : (
-            // Others CGPA Mode - Manual entry (original behavior)
-            <>
-              {otherSubjects.map((subject, index) => (
-                <div key={subject.id} className="grid grid-cols-12 gap-3 items-end p-4 rounded-lg bg-muted/30 border border-border/30">
-                  <div className="col-span-12 sm:col-span-3">
-                    <Label className="text-xs text-muted-foreground">Subject Name</Label>
-                    <Input
-                      placeholder={`Subject ${index + 1}`}
-                      value={subject.name}
-                      onChange={(e) => updateOtherSubject(subject.id, "name", e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="col-span-4 sm:col-span-2">
-                    <Label className="text-xs text-muted-foreground">Total Marks</Label>
-                    <Input
-                      type="number"
-                      placeholder="100"
-                      value={subject.totalMarks}
-                      onChange={(e) => updateOtherSubject(subject.id, "totalMarks", e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="col-span-4 sm:col-span-3">
-                    <Label className="text-xs text-muted-foreground">Obtained Marks</Label>
-                    <Input
-                      type="number"
-                      placeholder="Enter marks"
-                      value={subject.obtainedMarks}
-                      onChange={(e) => updateOtherSubject(subject.id, "obtainedMarks", e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="col-span-3 sm:col-span-2">
-                    <Label className="text-xs text-muted-foreground">Credits</Label>
-                    <Input
-                      type="number"
-                      placeholder="3"
-                      value={subject.credits}
-                      onChange={(e) => updateOtherSubject(subject.id, "credits", e.target.value)}
-                      className="mt-1"
-                    />
-                  </div>
-                  <div className="col-span-1 sm:col-span-2 flex justify-end">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => removeSubject(subject.id)}
-                      className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
                 </div>
-              ))}
+              </div>
+            )
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-3">
+                {otherSubjects.map((subject) => (
+                  <div key={subject.id} className="grid grid-cols-12 gap-2 items-center p-3 bg-slate-50 dark:bg-slate-800/40 rounded-xl border border-slate-200 dark:border-slate-800">
+                    <div className="col-span-12 sm:col-span-4">
+                      <Label className="text-xs text-slate-500">Subject Name</Label>
+                      <Input
+                        placeholder="Subject Name"
+                        value={subject.name}
+                        onChange={(e) => updateOtherSubject(subject.id, "name", e.target.value)}
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-2">
+                      <Label className="text-xs text-slate-500">Credits</Label>
+                      <Input
+                        type="number"
+                        value={subject.credits}
+                        onChange={(e) => updateOtherSubject(subject.id, "credits", e.target.value)}
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="col-span-3 sm:col-span-2">
+                      <Label className="text-xs text-slate-500">Max Marks</Label>
+                      <Input
+                        type="number"
+                        value={subject.totalMarks}
+                        onChange={(e) => updateOtherSubject(subject.id, "totalMarks", e.target.value)}
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="col-span-4 sm:col-span-3">
+                      <Label className="text-xs text-slate-500">Obtained</Label>
+                      <Input
+                        type="number"
+                        placeholder="Marks"
+                        value={subject.obtainedMarks}
+                        onChange={(e) => updateOtherSubject(subject.id, "obtainedMarks", e.target.value)}
+                        className="h-8 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-1 flex items-end justify-center pt-4 sm:pt-0">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeSubject(subject.id)}
+                        className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-              <Button variant="outline" onClick={addSubject} className="gap-2">
-                <Plus className="h-4 w-4" />
-                Add Subject
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={addSubject}
+                className="w-full border-dashed rounded-xl"
+              >
+                <Plus className="h-4 w-4 mr-2" /> Add Subject
               </Button>
-            </>
+            </div>
           )}
 
-          <div className="flex flex-wrap gap-3 pt-2">
-            <Button 
-              onClick={calculateCGPA} 
-              className="gap-2"
-              disabled={mode === "my-cgpa" && mySubjects.length === 0}
+          {/* Action Buttons */}
+          <div className="flex gap-3 pt-2">
+            <Button
+              onClick={calculateCGPA}
+              className="flex-1 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white rounded-xl shadow-md"
             >
-              <Calculator className="h-4 w-4" />
-              Calculate CGPA
+              <Calculator className="h-4 w-4 mr-2" /> Calculate CGPA
             </Button>
-            <Button variant="ghost" onClick={resetCalculator}>
-              Reset
+            <Button variant="outline" onClick={resetCalculator} className="rounded-xl">
+              <RefreshCw className="h-4 w-4 mr-1" /> Reset
             </Button>
           </div>
+
+          {/* Calculation Result Display */}
+          {calculatedCGPA !== null && (
+            <div className="p-6 bg-gradient-to-br from-purple-600 to-indigo-700 rounded-2xl text-white shadow-xl space-y-3 animate-fade-in">
+              <div className="flex justify-between items-start">
+                <div>
+                  <span className="text-xs font-semibold uppercase tracking-wider text-purple-200">Predicted Result</span>
+                  <h3 className="text-4xl font-extrabold mt-1">{calculatedCGPA} <span className="text-lg font-medium text-purple-200">/ 10.0</span></h3>
+                </div>
+                <div className="p-3 bg-white/10 rounded-2xl backdrop-blur-md">
+                  <Award className="h-8 w-8 text-yellow-300" />
+                </div>
+              </div>
+              
+              <div className="space-y-1">
+                <div className="flex justify-between text-xs font-medium text-purple-100">
+                  <span>Overall Percentage</span>
+                  <span>{totalPercentage}%</span>
+                </div>
+                <Progress value={totalPercentage || 0} className="h-2 bg-white/20" />
+              </div>
+              <p className="text-xs text-purple-200 font-medium">Grade Standing: {getGrade(totalPercentage || 0)}</p>
+            </div>
+          )}
         </CardContent>
       </Card>
 
-      {calculatedCGPA !== null && totalPercentage !== null && (
-        <Card className="border-primary/30 bg-gradient-to-br from-primary/5 to-primary/10">
-          <CardHeader>
-            <CardTitle className="text-lg">Your Results</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-              <div className="text-center p-4 rounded-lg bg-background/50">
-                <p className="text-sm text-muted-foreground mb-1">Predicted CGPA</p>
-                <p className="text-4xl font-bold text-primary">{calculatedCGPA}</p>
-                <p className="text-xs text-muted-foreground mt-1">out of 10</p>
-              </div>
-              <div className="text-center p-4 rounded-lg bg-background/50">
-                <p className="text-sm text-muted-foreground mb-1">Overall Percentage</p>
-                <p className="text-4xl font-bold text-foreground">{totalPercentage}%</p>
-                <p className="text-xs text-muted-foreground mt-1">aggregate</p>
-              </div>
-              <div className="text-center p-4 rounded-lg bg-background/50">
-                <p className="text-sm text-muted-foreground mb-1">Grade</p>
-                <p className="text-2xl font-bold text-foreground">{getGrade(totalPercentage)}</p>
-              </div>
+      {/* Target CGPA Simulator */}
+      <Card className="border border-slate-200 dark:border-slate-800 bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl shadow-lg rounded-2xl">
+        <CardHeader>
+          <CardTitle className="text-lg font-bold flex items-center gap-2 text-slate-900 dark:text-slate-100">
+            <Target className="h-5 w-5 text-indigo-600" />
+            Target CGPA Simulator
+          </CardTitle>
+          <CardDescription>
+            Find out what average GPA you need in remaining semesters to hit your graduation goal
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="space-y-1">
+              <Label className="text-xs">Current CGPA</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={currentCGPA}
+                onChange={(e) => setCurrentCGPA(e.target.value)}
+                className="rounded-xl text-xs"
+              />
             </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Completed Credits</Label>
+              <Input
+                type="number"
+                value={completedCredits}
+                onChange={(e) => setCompletedCredits(e.target.value)}
+                className="rounded-xl text-xs"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Target CGPA Goal</Label>
+              <Input
+                type="number"
+                step="0.01"
+                value={targetCGPA}
+                onChange={(e) => setTargetCGPA(e.target.value)}
+                className="rounded-xl text-xs font-semibold text-purple-600"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs">Remaining Credits</Label>
+              <Input
+                type="number"
+                value={remainingCredits}
+                onChange={(e) => setRemainingCredits(e.target.value)}
+                className="rounded-xl text-xs"
+              />
+            </div>
+          </div>
 
-            <div className="mt-6 p-4 rounded-lg bg-muted/30 border border-border/30">
-              <p className="text-sm font-medium mb-2">Grade Scale Reference:</p>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-muted-foreground">
-                <span>90%+ → 10 (O)</span>
-                <span>80-89% → 9 (A+)</span>
-                <span>70-79% → 8 (A)</span>
-                <span>60-69% → 7 (B+)</span>
-                <span>50-59% → 6 (B)</span>
-                <span>40-49% → 5 (C)</span>
-                <span>&lt;40% → 0 (F)</span>
-              </div>
+          <Button onClick={simulateTargetCGPA} className="w-full bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-800 rounded-xl">
+            <Sparkles className="h-4 w-4 mr-2" /> Calculate Required GPA
+          </Button>
+
+          {requiredFutureCGPA !== null && (
+            <div className={`p-4 rounded-xl text-sm font-medium border ${
+              requiredFutureCGPA > 10 
+                ? 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border-red-200' 
+                : 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300 border-emerald-200'
+            }`}>
+              {requiredFutureCGPA > 10 ? (
+                <span>Goal requires a GPA of <strong>{requiredFutureCGPA}</strong> in future credits, which exceeds the max 10.0 scale. Consider adjusting your target.</span>
+              ) : (
+                <span>To achieve a target CGPA of <strong>{targetCGPA}</strong>, you need an average GPA of <strong>{requiredFutureCGPA}</strong> in your remaining {remainingCredits} credits.</span>
+              )}
             </div>
-          </CardContent>
-        </Card>
-      )}
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };

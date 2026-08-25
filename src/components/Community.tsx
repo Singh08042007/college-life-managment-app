@@ -165,20 +165,25 @@ const Community = ({ user, userName }: CommunityProps) => {
   }, {});
 
   return (
-    <Card className="h-[600px] flex flex-col bg-gradient-to-br from-background to-muted/20">
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-xl">
-          <MessageCircle className="h-6 w-6 text-primary" />
-          Community Chat
+    <Card className="card-corporate h-[640px] flex flex-col bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+      <CardHeader className="border-b border-slate-200 dark:border-slate-800/80 px-6 py-4">
+        <CardTitle className="flex items-center gap-2.5 text-lg font-extrabold text-slate-900 dark:text-slate-100">
+          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
+            <MessageCircle className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+          </div>
+          <div>
+            <span>Campus Community Chat</span>
+            <p className="text-xs text-slate-500 font-normal">Real-time student discussion & announcement channel</p>
+          </div>
         </CardTitle>
       </CardHeader>
       
       <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
-        <ScrollArea className="flex-1 p-4" ref={scrollRef}>
+        <ScrollArea className="flex-1 p-4 sm:p-6" ref={scrollRef}>
           {Object.entries(groupedMessages).map(([date, dateMessages]) => (
             <div key={date}>
               <div className="flex justify-center my-4">
-                <span className="text-xs text-muted-foreground bg-muted px-3 py-1 rounded-full">
+                <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-full border border-slate-200 dark:border-slate-700">
                   {date}
                 </span>
               </div>
@@ -189,28 +194,32 @@ const Community = ({ user, userName }: CommunityProps) => {
                     key={msg.id}
                     className={`flex gap-3 mb-4 ${isOwnMessage ? 'flex-row-reverse' : ''}`}
                   >
-                    <Avatar className="h-8 w-8 shrink-0">
-                      <AvatarFallback className={`text-xs ${isOwnMessage ? 'bg-primary text-primary-foreground' : 'bg-muted'}`}>
+                    <Avatar className="h-8 w-8 shrink-0 ring-1 ring-slate-200 dark:ring-slate-700">
+                      <AvatarFallback className={`text-xs font-bold ${
+                        isOwnMessage 
+                          ? 'bg-indigo-600 text-white' 
+                          : 'bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                      }`}>
                         {getInitials(msg.user_name)}
                       </AvatarFallback>
                     </Avatar>
                     <div className={`flex flex-col ${isOwnMessage ? 'items-end' : 'items-start'}`}>
                       <div className="flex items-center gap-2 mb-1">
-                        <span className="text-xs font-medium">{msg.user_name}</span>
-                        <span className="text-xs text-muted-foreground">{formatTime(msg.created_at)}</span>
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">{msg.user_name}</span>
+                        <span className="text-[10px] text-slate-400">{formatTime(msg.created_at)}</span>
                       </div>
-                      <div className={`group relative max-w-[280px] sm:max-w-[400px] px-4 py-2 rounded-2xl ${
+                      <div className={`group relative max-w-[280px] sm:max-w-[420px] px-4 py-2.5 rounded-2xl text-xs ${
                         isOwnMessage 
-                          ? 'bg-primary text-primary-foreground rounded-tr-sm' 
-                          : 'bg-muted rounded-tl-sm'
+                          ? 'bg-indigo-600 text-white rounded-tr-xs shadow-xs' 
+                          : 'bg-slate-100 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 border border-slate-200/80 dark:border-slate-700/60 rounded-tl-xs'
                       }`}>
-                        <p className="text-sm break-words">{msg.message}</p>
+                        <p className="break-words leading-relaxed">{msg.message}</p>
                         {isOwnMessage && (
                           <button
                             onClick={() => handleDeleteMessage(msg.id)}
-                            className="absolute -left-8 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1 hover:bg-destructive/10 rounded"
+                            className="absolute -left-8 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-400 hover:text-red-500 rounded"
                           >
-                            <Trash2 className="h-4 w-4 text-destructive" />
+                            <Trash2 className="h-4 w-4" />
                           </button>
                         )}
                       </div>
@@ -221,32 +230,32 @@ const Community = ({ user, userName }: CommunityProps) => {
             </div>
           ))}
           {messages.length === 0 && (
-            <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
-              <MessageCircle className="h-12 w-12 mb-2 opacity-50" />
-              <p>No messages yet. Start the conversation!</p>
+            <div className="flex flex-col items-center justify-center h-full text-slate-400 py-16">
+              <MessageCircle className="h-12 w-12 mb-2 text-slate-300 dark:text-slate-700" />
+              <p className="text-sm font-medium">No messages yet. Start the conversation!</p>
             </div>
           )}
         </ScrollArea>
 
-        <div className="p-4 border-t bg-background/50">
+        <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/40">
           {user ? (
             <form onSubmit={handleSendMessage} className="flex gap-2">
               <Input
                 value={newMessage}
                 onChange={(e) => setNewMessage(e.target.value)}
-                placeholder="Type a message..."
+                placeholder="Type your message to the campus community..."
                 disabled={isLoading}
-                className="flex-1"
+                className="flex-1 rounded-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-xs"
                 maxLength={500}
               />
-              <Button type="submit" disabled={isLoading || !newMessage.trim()} size="icon">
-                <Send className="h-4 w-4" />
+              <Button type="submit" disabled={isLoading || !newMessage.trim()} className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-9 px-4 text-xs font-semibold">
+                <Send className="h-4 w-4 mr-1" /> Send
               </Button>
             </form>
           ) : (
-            <div className="flex items-center justify-center gap-2 text-muted-foreground py-2">
+            <div className="flex items-center justify-center gap-2 text-slate-500 py-2">
               <Lock className="h-4 w-4" />
-              <span className="text-sm">Sign in to send messages</span>
+              <span className="text-xs">Sign in to join the conversation</span>
             </div>
           )}
         </div>

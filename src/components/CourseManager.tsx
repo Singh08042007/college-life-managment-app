@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -14,10 +13,10 @@ import {
   BookOpen, 
   Edit2, 
   Trash2,
-  GraduationCap,
   Clock,
   User,
-  MapPin
+  MapPin,
+  Award
 } from 'lucide-react';
 
 interface Course {
@@ -122,7 +121,7 @@ const CourseManager = ({ userId, onStatsUpdate }: CourseManagerProps) => {
         if (error) {
           toast.error('Error creating course');
         } else {
-          toast.success('Course created successfully');
+          toast.success('Course added successfully');
           setIsDialogOpen(false);
           fetchCourses();
           onStatsUpdate();
@@ -145,7 +144,7 @@ const CourseManager = ({ userId, onStatsUpdate }: CourseManagerProps) => {
       if (error) {
         toast.error('Error deleting course');
       } else {
-        toast.success('Course deleted successfully');
+        toast.success('Course deleted');
         fetchCourses();
         onStatsUpdate();
       }
@@ -161,9 +160,9 @@ const CourseManager = ({ userId, onStatsUpdate }: CourseManagerProps) => {
       code: course.code,
       instructor: course.instructor,
       schedule: course.schedule,
-      location: course.location,
+      location: course.location || '',
       credits: course.credits,
-      description: course.description,
+      description: course.description || '',
     });
     setIsDialogOpen(true);
   };
@@ -182,193 +181,211 @@ const CourseManager = ({ userId, onStatsUpdate }: CourseManagerProps) => {
     setIsDialogOpen(true);
   };
 
+  const totalCredits = courses.reduce((sum, c) => sum + (c.credits || 0), 0);
+
   return (
     <div className="space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Course Manager</h2>
-          <p className="text-gray-600">Manage your academic courses</p>
+          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            Course Catalog & Schedule
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Manage your registered academic courses, instructors, and lecture timings
+          </p>
         </div>
-        
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-          <DialogTrigger asChild>
-            <Button onClick={openCreateDialog} className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
-              <Plus className="h-4 w-4 mr-2" />
-              Add Course
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>{editingCourse ? 'Edit Course' : 'Add New Course'}</DialogTitle>
-              <DialogDescription>
-                {editingCourse ? 'Update your course information below.' : 'Add a new course to your schedule.'}
-              </DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div>
-                <Label htmlFor="name">Course Name</Label>
-                <Input
-                  id="name"
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  placeholder="e.g., Introduction to Computer Science"
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="code">Course Code</Label>
-                <Input
-                  id="code"
-                  value={formData.code}
-                  onChange={(e) => setFormData({ ...formData, code: e.target.value })}
-                  placeholder="e.g., CS 101"
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="instructor">Instructor</Label>
-                <Input
-                  id="instructor"
-                  value={formData.instructor}
-                  onChange={(e) => setFormData({ ...formData, instructor: e.target.value })}
-                  placeholder="Professor name"
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="schedule">Schedule</Label>
-                <Input
-                  id="schedule"
-                  value={formData.schedule}
-                  onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
-                  placeholder="e.g., MWF 10:00-11:00 AM"
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="location">Location</Label>
-                <Input
-                  id="location"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="e.g., Room 204, Science Building"
-                />
-              </div>
-              <div>
-                <Label htmlFor="credits">Credits</Label>
-                <Input
-                  id="credits"
-                  type="number"
-                  min="1"
-                  max="6"
-                  value={formData.credits}
-                  onChange={(e) => setFormData({ ...formData, credits: parseInt(e.target.value) || 3 })}
-                  required
-                />
-              </div>
-              <div>
-                <Label htmlFor="description">Description</Label>
-                <Textarea
-                  id="description"
-                  value={formData.description}
-                  onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Course description"
-                  rows={3}
-                />
-              </div>
-              <div className="flex gap-2 pt-4">
-                <Button type="submit" disabled={isLoading} className="flex-1">
-                  {isLoading ? 'Saving...' : editingCourse ? 'Update Course' : 'Add Course'}
-                </Button>
-                <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)}>
-                  Cancel
-                </Button>
-              </div>
-            </form>
-          </DialogContent>
-        </Dialog>
+
+        <div className="flex items-center gap-3">
+          <div className="px-3 py-1.5 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl text-xs font-semibold text-indigo-700 dark:text-indigo-300 flex items-center gap-1.5">
+            <Award className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <span>Total Enrolled: {totalCredits} Credits</span>
+          </div>
+
+          <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <DialogTrigger asChild>
+              <Button onClick={openCreateDialog} className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold">
+                <Plus className="h-4 w-4 mr-1.5" /> Add Course
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+              <DialogHeader>
+                <DialogTitle className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                  {editingCourse ? 'Edit Course Details' : 'Enroll New Course'}
+                </DialogTitle>
+                <DialogDescription>
+                  Enter lecture schedule, instructor, and credit details
+                </DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-3 pt-2">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Course Code</Label>
+                    <Input
+                      value={formData.code}
+                      onChange={(e) => setFormData({ ...formData, code: e.target.value })}
+                      placeholder="e.g. CS101"
+                      className="rounded-xl text-xs"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Credits</Label>
+                    <Input
+                      type="number"
+                      value={formData.credits}
+                      onChange={(e) => setFormData({ ...formData, credits: Number(e.target.value) || 3 })}
+                      className="rounded-xl text-xs"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-500">Course Name</Label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    placeholder="e.g. Data Structures & Algorithms"
+                    className="rounded-xl text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-500">Instructor Name</Label>
+                  <Input
+                    value={formData.instructor}
+                    onChange={(e) => setFormData({ ...formData, instructor: e.target.value })}
+                    placeholder="e.g. Prof. Alan Turing"
+                    className="rounded-xl text-xs"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Schedule Time</Label>
+                    <Input
+                      value={formData.schedule}
+                      onChange={(e) => setFormData({ ...formData, schedule: e.target.value })}
+                      placeholder="e.g. Mon, Wed 10:00 AM"
+                      className="rounded-xl text-xs"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-slate-500">Classroom Location</Label>
+                    <Input
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      placeholder="e.g. Science Block - Room 302"
+                      className="rounded-xl text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <Label className="text-xs text-slate-500">Notes / Syllabus (Optional)</Label>
+                  <Textarea
+                    value={formData.description}
+                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                    placeholder="Course objectives, grading criteria..."
+                    rows={2}
+                    className="rounded-xl text-xs"
+                  />
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <Button type="submit" disabled={isLoading} className="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs">
+                    {isLoading ? 'Saving...' : editingCourse ? 'Update Course' : 'Save Course'}
+                  </Button>
+                  <Button type="button" variant="outline" onClick={() => setIsDialogOpen(false)} className="rounded-xl text-xs">
+                    Cancel
+                  </Button>
+                </div>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       {/* Courses Grid */}
       {isLoading ? (
-        <div className="text-center py-8">
-          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto"></div>
-          <p className="text-gray-600 mt-2">Loading courses...</p>
+        <div className="text-center py-12">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mx-auto"></div>
+          <p className="text-xs text-slate-500 mt-2">Loading courses...</p>
         </div>
       ) : courses.length === 0 ? (
-        <Card>
-          <CardContent className="text-center py-8">
-            <BookOpen className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-gray-900 mb-2">No courses yet</h3>
-            <p className="text-gray-600">Add your first course to get started!</p>
-          </CardContent>
+        <Card className="card-corporate p-12 text-center border-dashed">
+          <BookOpen className="h-10 w-10 text-slate-400 mx-auto mb-2" />
+          <h3 className="text-base font-bold text-slate-800 dark:text-slate-200">No courses added yet</h3>
+          <p className="text-xs text-slate-500 mt-1">Click 'Add Course' to register your semester subjects.</p>
         </Card>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {courses.map((course) => (
-            <Card key={course.id} className="hover:shadow-lg transition-shadow">
-              <CardHeader className="pb-3">
+            <Card key={course.id} className="card-corporate group hover:border-indigo-500/40 bg-white dark:bg-[#111827]">
+              <CardHeader className="p-4 pb-2">
                 <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center space-x-2 mb-1">
-                      <GraduationCap className="h-4 w-4 text-purple-600" />
-                      <Badge variant="secondary" className="text-xs">
-                        {course.code}
-                      </Badge>
-                    </div>
-                    <CardTitle className="text-lg leading-tight">
+                  <div className="space-y-1">
+                    <Badge variant="outline" className="text-[10px] font-mono border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 font-semibold">
+                      {course.code}
+                    </Badge>
+                    <CardTitle className="text-base font-bold text-slate-900 dark:text-slate-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                       {course.name}
                     </CardTitle>
                   </div>
-                  <div className="flex space-x-1">
+
+                  <div className="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => openEditDialog(course)}
-                      className="h-8 w-8 p-0"
+                      className="h-7 w-7 p-0 text-slate-400 hover:text-indigo-600 rounded-lg"
                     >
-                      <Edit2 className="h-4 w-4" />
+                      <Edit2 className="h-3.5 w-3.5" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => deleteCourse(course.id)}
-                      className="h-8 w-8 p-0 text-red-500 hover:text-red-700"
+                      className="h-7 w-7 p-0 text-slate-400 hover:text-red-600 rounded-lg"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="pt-0">
-                <div className="space-y-2">
-                  <div className="flex items-center space-x-2 text-sm text-gray-600">
-                    <User className="h-4 w-4" />
+
+              <CardContent className="p-4 pt-2 space-y-3">
+                {course.description && (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
+                    {course.description}
+                  </p>
+                )}
+
+                <div className="space-y-1.5 text-xs border-t border-slate-100 dark:border-slate-800/80 pt-3">
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                    <User className="h-3.5 w-3.5 text-indigo-500" />
                     <span>{course.instructor}</span>
                   </div>
-                  <div className="flex items-center space-x-2 text-sm text-gray-600">
-                    <Clock className="h-4 w-4" />
+                  <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300">
+                    <Clock className="h-3.5 w-3.5 text-blue-500" />
                     <span>{course.schedule}</span>
                   </div>
                   {course.location && (
-                    <div className="flex items-center space-x-2 text-sm text-gray-600">
-                      <MapPin className="h-4 w-4" />
+                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400">
+                      <MapPin className="h-3.5 w-3.5 text-emerald-500" />
                       <span>{course.location}</span>
                     </div>
                   )}
                 </div>
-                
-                {course.description && (
-                  <p className="text-sm text-gray-600 mt-3 line-clamp-2">
-                    {course.description}
-                  </p>
-                )}
-                
-                <div className="flex justify-between items-center mt-4">
-                  <Badge className="bg-blue-100 text-blue-800 border-blue-200">
-                    {course.credits} {course.credits === 1 ? 'Credit' : 'Credits'}
-                  </Badge>
+
+                <div className="flex justify-end pt-1">
+                  <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    {course.credits} Credits
+                  </span>
                 </div>
               </CardContent>
             </Card>

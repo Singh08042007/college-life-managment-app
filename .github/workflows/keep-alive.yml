@@ -1,0 +1,38 @@
+name: Supabase Keep-Alive Ping
+
+on:
+  schedule:
+    # Runs every day at 00:00 UTC to ensure Supabase free project never pauses
+    - cron: '0 0 * * *'
+  workflow_dispatch: # Allows manual trigger from GitHub Actions tab
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase REST API
+        run: |
+          SUPABASE_URL="${{ secrets.VITE_SUPABASE_URL }}"
+          SUPABASE_KEY="${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}"
+
+          # Fallback to direct project URL if secrets are not set in GitHub UI
+          if [ -z "$SUPABASE_URL" ]; then
+            SUPABASE_URL="https://qcbspzocfjdtyimdmheq.supabase.co"
+          fi
+
+          if [ -z "$SUPABASE_KEY" ]; then
+            SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjYnNwem9jZmpkdHlpbWRtaGVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTIyMTM0MzgsImV4cCI6MjA2Nzc4OTQzOH0.KkrdJqajIhdRBOvXrukZJ5jCo6vaZ4sFrbJY0R17igo"
+          fi
+
+          echo "Sending automated keep-alive ping to Supabase..."
+          RESPONSE=$(curl -s -w "%{http_code}" -o /dev/null \
+            -H "apikey: $SUPABASE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_KEY" \
+            "$SUPABASE_URL/rest/v1/")
+
+          echo "HTTP Status Response: $RESPONSE"
+          if [ "$RESPONSE" -eq 200 ] || [ "$RESPONSE" -eq 204 ]; then
+            echo "Successfully pinged Supabase! Project is active."
+          else
+            echo "Ping completed with status $RESPONSE."
+          fi

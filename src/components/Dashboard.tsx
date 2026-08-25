@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -12,8 +11,10 @@ import YearlyTracker from './YearlyTracker';
 import CGPACalculator from './CGPACalculator';
 import Community from './Community';
 import DashboardHeader from './dashboard/DashboardHeader';
-import NavigationTabs from './dashboard/NavigationTabs';
 import OverviewTab from './dashboard/OverviewTab';
+import { Sidebar } from './dashboard/Sidebar';
+import { CommandPalette } from './CommandPalette';
+import { PWAInstallPrompt } from './PWAInstallPrompt';
 
 interface DashboardProps {
   user: User;
@@ -24,6 +25,9 @@ const Dashboard = ({ user, session }: DashboardProps) => {
   const [activeTab, setActiveTab] = useState('overview');
   const [profile, setProfile] = useState<any>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
   const [stats, setStats] = useState({
     totalTasks: 0,
     completedTasks: 0,
@@ -37,6 +41,18 @@ const Dashboard = ({ user, session }: DashboardProps) => {
     fetchProfile();
     fetchStats();
   }, [user.id]);
+
+  // Global keyboard shortcut for Command Palette (Cmd + K or Ctrl + K)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
 
   const fetchProfile = async () => {
     try {
@@ -59,19 +75,16 @@ const Dashboard = ({ user, session }: DashboardProps) => {
 
   const fetchStats = async () => {
     try {
-      // Fetch tasks stats
       const { data: tasks } = await supabase
         .from('tasks')
         .select('status')
         .eq('user_id', user.id);
 
-      // Fetch courses stats
       const { data: courses } = await supabase
         .from('courses')
         .select('id')
         .eq('user_id', user.id);
 
-      // Fetch upcoming deadlines
       const today = new Date();
       const nextWeek = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000);
       
@@ -82,7 +95,6 @@ const Dashboard = ({ user, session }: DashboardProps) => {
         .gte('due_date', today.toISOString().split('T')[0])
         .lte('due_date', nextWeek.toISOString().split('T')[0]);
 
-      // Fetch budget stats
       const { data: budgets } = await supabase
         .from('budgets')
         .select('amount')
@@ -122,75 +134,123 @@ const Dashboard = ({ user, session }: DashboardProps) => {
   const userName = profile?.full_name || user.email?.split('@')[0] || 'User';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-blue-50/30 to-indigo-50/30 dark:from-slate-950 dark:via-blue-950/30 dark:to-indigo-950/30 transition-colors duration-300">
-      <DashboardHeader
-        profile={profile}
-        userEmail={user.email || ''}
-        onSignOut={handleSignOut}
-        mobileMenuOpen={mobileMenuOpen}
-        onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
-      />
+    <div className="min-h-screen bg-slate-50 dark:bg-[#0b0f19] text-slate-900 dark:text-slate-100 flex transition-colors duration-200">
+      
+      {/* Desktop & Tablet Left Sidebar */}
+      <div className="hidden md:block">
+        <Sidebar
+          activeTab={activeTab}
+          onTabChange={setActiveTab}
+          profile={profile}
+          userEmail={user.email || ''}
+          onSignOut={handleSignOut}
+          isCollapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+        />
+      </div>
 
-      <NavigationTabs activeTab={activeTab} onTabChange={setActiveTab} />
+      {/* Main Content Body */}
+      <div className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ${
+        sidebarCollapsed ? 'md:ml-16' : 'md:ml-64'
+      }`}>
 
-      {/* Main Content */}
-      <main className="max-w-7xl mx-auto padding-responsive py-8">
-        {activeTab === 'overview' && (
-          <OverviewTab 
-            userName={userName}
-            stats={stats}
-            onTabChange={setActiveTab}
-          />
-        )}
-        {activeTab === 'tracker' && (
-          <div className="max-w-5xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-responsive-xl font-bold mb-2 bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">Yearly Study Tracker</h2>
-              <p className="text-responsive text-muted-foreground">
-                Track your daily study progress and visualize your yearly achievements
-              </p>
-            </div>
-            <YearlyTracker userId={user.id} />
+        <PWAInstallPrompt />
+
+        <DashboardHeader
+          profile={profile}
+          userEmail={user.email || ''}
+          onSignOut={handleSignOut}
+          mobileMenuOpen={mobileMenuOpen}
+          onMobileMenuToggle={() => setMobileMenuOpen(!mobileMenuOpen)}
+          onOpenCommandPalette={() => setCommandPaletteOpen(true)}
+        />
+
+        <CommandPalette
+          isOpen={commandPaletteOpen}
+          onClose={() => setCommandPaletteOpen(false)}
+          onSelectTab={setActiveTab}
+          onSignOut={handleSignOut}
+        />
+
+        {/* Mobile Navigation Drawer */}
+        {mobileMenuOpen && (
+          <div className="md:hidden bg-slate-900 border-b border-slate-800 p-3 space-y-2">
+            <Sidebar
+              activeTab={activeTab}
+              onTabChange={(tab) => {
+                setActiveTab(tab);
+                setMobileMenuOpen(false);
+              }}
+              profile={profile}
+              userEmail={user.email || ''}
+              onSignOut={handleSignOut}
+              isCollapsed={false}
+              onToggleCollapse={() => {}}
+            />
           </div>
         )}
-        {activeTab === 'cgpa' && (
-          <div className="max-w-3xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-responsive-xl font-bold mb-2 bg-gradient-to-r from-green-600 to-teal-600 bg-clip-text text-transparent">CGPA Calculator</h2>
-              <p className="text-responsive text-muted-foreground">
-                Calculate your predicted CGPA based on your marks
-              </p>
+
+        {/* Main Content Area */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          {activeTab === 'overview' && (
+            <OverviewTab 
+              userId={user.id}
+              userName={userName}
+              stats={stats}
+              onTabChange={setActiveTab}
+            />
+          )}
+          {activeTab === 'tracker' && (
+            <div className="max-w-5xl mx-auto space-y-4">
+              <div className="text-center space-y-1">
+                <h2 className="text-3xl font-extrabold bg-gradient-to-r from-purple-400 to-indigo-400 bg-clip-text text-transparent">Yearly Study Heatmap</h2>
+                <p className="text-sm text-slate-400">
+                  Track your daily study progress and visualize your yearly achievements
+                </p>
+              </div>
+              <YearlyTracker userId={user.id} />
             </div>
-            <CGPACalculator userId={user.id} />
-          </div>
-        )}
-        {activeTab === 'pomodoro' && (
-          <div className="max-w-2xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-responsive-xl font-bold mb-2">Focus Timer</h2>
-              <p className="text-responsive text-muted-foreground">
-                Use the Pomodoro Technique to boost your productivity and maintain focus
-              </p>
+          )}
+          {activeTab === 'cgpa' && (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <div className="text-center space-y-1">
+                <h2 className="text-3xl font-extrabold bg-gradient-to-r from-emerald-400 to-teal-400 bg-clip-text text-transparent">CGPA Calculator & Goal Simulator</h2>
+                <p className="text-sm text-slate-400">
+                  Calculate your predicted CGPA and simulate your graduation score target
+                </p>
+              </div>
+              <CGPACalculator userId={user.id} />
             </div>
-            <PomodoroTimer />
-          </div>
-        )}
-        {activeTab === 'tasks' && <TaskManager userId={user.id} onStatsUpdate={fetchStats} />}
-        {activeTab === 'courses' && <CourseManager userId={user.id} onStatsUpdate={fetchStats} />}
-        {activeTab === 'budget' && <BudgetManager userId={user.id} onStatsUpdate={fetchStats} />}
-        {activeTab === 'community' && (
-          <div className="max-w-3xl mx-auto">
-            <div className="text-center mb-8">
-              <h2 className="text-responsive-xl font-bold mb-2 bg-gradient-to-r from-blue-600 to-cyan-600 bg-clip-text text-transparent">Community</h2>
-              <p className="text-responsive text-muted-foreground">
-                Connect and chat with fellow students
-              </p>
+          )}
+          {activeTab === 'pomodoro' && (
+            <div className="max-w-2xl mx-auto space-y-4">
+              <div className="text-center space-y-1">
+                <h2 className="text-3xl font-extrabold bg-gradient-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">Pomodoro Focus Timer</h2>
+                <p className="text-sm text-slate-400">
+                  Use scientifically proven focus cycles to stay productive and prevent burnout
+                </p>
+              </div>
+              <PomodoroTimer />
             </div>
-            <Community user={user} userName={userName} />
-          </div>
-        )}
-        {activeTab === 'profile' && <ProfileManager user={user} onProfileUpdate={fetchProfile} />}
-      </main>
+          )}
+          {activeTab === 'tasks' && <TaskManager userId={user.id} onStatsUpdate={fetchStats} />}
+          {activeTab === 'courses' && <CourseManager userId={user.id} onStatsUpdate={fetchStats} />}
+          {activeTab === 'budget' && <BudgetManager userId={user.id} onStatsUpdate={fetchStats} />}
+          {activeTab === 'community' && (
+            <div className="max-w-3xl mx-auto space-y-4">
+              <div className="text-center space-y-1">
+                <h2 className="text-3xl font-extrabold bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">Campus Community Chat</h2>
+                <p className="text-sm text-slate-400">
+                  Connect and discuss with fellow students across campus
+                </p>
+              </div>
+              <Community user={user} userName={userName} />
+            </div>
+          )}
+          {activeTab === 'profile' && <ProfileManager user={user} onProfileUpdate={fetchProfile} />}
+        </main>
+      </div>
+
     </div>
   );
 };

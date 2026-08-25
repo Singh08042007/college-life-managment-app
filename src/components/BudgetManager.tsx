@@ -360,62 +360,64 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
 
   return (
     <div className="space-y-6">
-      {/* Currency Selector */}
+      {/* Header & Currency Selector */}
       <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold bg-gradient-to-r from-primary to-purple-600 bg-clip-text text-transparent">
-          Budget Manager
-        </h2>
+        <div>
+          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+            Budget & Expense Manager
+          </h2>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Track student monthly budgets, expenses, and category balances
+          </p>
+        </div>
         <CurrencySelector currency={currency} onCurrencyChange={handleCurrencyChange} />
       </div>
 
-      {/* Enhanced Header Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <Card className="relative overflow-hidden bg-gradient-to-br from-blue-50 via-blue-100 to-blue-200 dark:from-blue-950 dark:via-blue-900 dark:to-blue-800 border-blue-200 dark:border-blue-700">
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-purple-600/10"></div>
-          <CardContent className="p-6 relative">
+      {/* Summary Cards */}
+      <div className="grid gap-4 md:grid-cols-3">
+        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Total Budget</p>
-                <p className="text-3xl font-bold text-blue-900 dark:text-blue-100">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Budget</p>
+                <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">
                   {getCurrencySymbol()}{totalBudget.toFixed(2)}
                 </p>
               </div>
-              <div className="h-16 w-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-2xl flex items-center justify-center shadow-lg">
-                <PieChart className="h-8 w-8 text-white" />
+              <div className="h-12 w-12 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center">
+                <PieChart className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden bg-gradient-to-br from-red-50 via-red-100 to-red-200 dark:from-red-950 dark:via-red-900 dark:to-red-800 border-red-200 dark:border-red-700">
-          <div className="absolute inset-0 bg-gradient-to-r from-red-600/10 to-orange-600/10"></div>
-          <CardContent className="p-6 relative">
+        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-red-600 dark:text-red-400">Total Spent</p>
-                <p className="text-3xl font-bold text-red-900 dark:text-red-100">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Spent</p>
+                <p className="text-3xl font-extrabold text-red-600 dark:text-red-400 mt-1">
                   {getCurrencySymbol()}{totalSpent.toFixed(2)}
                 </p>
               </div>
-              <div className="h-16 w-16 bg-gradient-to-br from-red-500 to-orange-500 rounded-2xl flex items-center justify-center shadow-lg">
-                <TrendingDown className="h-8 w-8 text-white" />
+              <div className="h-12 w-12 bg-red-50 dark:bg-red-950/60 rounded-xl flex items-center justify-center">
+                <TrendingDown className="h-6 w-6 text-red-600 dark:text-red-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="relative overflow-hidden bg-gradient-to-br from-green-50 via-green-100 to-green-200 dark:from-green-950 dark:via-green-900 dark:to-green-800 border-green-200 dark:border-green-700">
-          <div className="absolute inset-0 bg-gradient-to-r from-green-600/10 to-emerald-600/10"></div>
-          <CardContent className="p-6 relative">
+        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-green-600 dark:text-green-400">Remaining</p>
-                <p className="text-3xl font-bold text-green-900 dark:text-green-100">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Remaining Balance</p>
+                <p className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
                   {getCurrencySymbol()}{totalRemaining.toFixed(2)}
                 </p>
               </div>
-              <div className="h-16 w-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-2xl flex items-center justify-center shadow-lg">
-                <TrendingUp className="h-8 w-8 text-white" />
+              <div className="h-12 w-12 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl flex items-center justify-center">
+                <TrendingUp className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
           </CardContent>
