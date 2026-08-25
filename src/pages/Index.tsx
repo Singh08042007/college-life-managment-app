@@ -11,39 +11,63 @@ const Index: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Send automated keep-alive ping on app load
-    pingSupabase();
+    let mounted = true;
 
-    // Set up auth state listener
-    const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        setSession(session);
-        setUser(session?.user ?? null);
+    // Safety timeout: Never keep user stuck on loading screen longer than 1.5s
+    const safetyTimer = setTimeout(() => {
+      if (mounted) {
         setLoading(false);
       }
-    );
+    }, 1500);
+
+    // Send automated keep-alive ping silently
+    pingSupabase().catch(() => {});
+
+    // Set up auth state listener
+    let subscription: any = null;
+    try {
+      const authListener = supabase.auth.onAuthStateChange(
+        (event, currentSession) => {
+          if (!mounted) return;
+          setSession(currentSession);
+          setUser(currentSession?.user ?? null);
+          setLoading(false);
+        }
+      );
+      subscription = authListener.data.subscription;
+    } catch (err) {
+      console.warn('Auth state change listener error:', err);
+      if (mounted) setLoading(false);
+    }
 
     // Check for existing session
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      setLoading(false);
-    }).catch((error) => {
-      console.error('Error getting session:', error);
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data }) => {
+        if (!mounted) return;
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        setLoading(false);
+      })
+      .catch((error) => {
+        console.error('Error getting session:', error);
+        if (mounted) setLoading(false);
+      });
 
     return () => {
-      subscription.unsubscribe();
+      mounted = false;
+      clearTimeout(safetyTimer);
+      if (subscription) {
+        subscription.unsubscribe();
+      }
     };
   }, []);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+      <div className="min-h-screen bg-slate-900 dark:bg-[#0b0f19] flex items-center justify-center">
         <div className="text-center space-y-3">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-purple-500 mx-auto"></div>
-          <p className="text-purple-200 text-sm font-medium">Loading Campus Life...</p>
+          <div className="animate-spin rounded-full h-9 w-9 border-b-2 border-indigo-500 mx-auto"></div>
+          <p className="text-slate-300 dark:text-slate-400 text-xs font-semibold">Loading CampusHub Enterprise...</p>
         </div>
       </div>
     );
