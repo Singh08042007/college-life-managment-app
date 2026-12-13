@@ -118,7 +118,13 @@ const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
     return `${hours}h ${remainingMins}m`;
   };
 
-  const CustomTooltip = ({ active, payload, label }: any) => {
+  interface ChartTooltipProps {
+    active?: boolean;
+    payload?: Array<{ payload: { fullDate?: string; range?: string; minutes: number } }>;
+    label?: string;
+  }
+
+  const CustomTooltip = ({ active, payload, label }: ChartTooltipProps) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload;
       return (
@@ -134,54 +140,54 @@ const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
   };
 
   return (
-    <Card className="card-corporate p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-      <CardHeader className="p-0 pb-4 flex flex-row items-center justify-between border-b border-slate-100 dark:border-slate-800">
-        <CardTitle className="flex items-center gap-2.5 text-base font-extrabold text-slate-900 dark:text-slate-100">
-          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
+    <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+      <CardHeader className="p-0 pb-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800">
+        <CardTitle className="flex items-center gap-2.5 text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+          <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl shrink-0">
             <BarChart3 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
           </div>
           Study Summary & Trends
         </CardTitle>
 
-        <Tabs value={view} onValueChange={(v) => setView(v as 'weekly' | 'monthly')}>
-          <TabsList className="bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+        <Tabs value={view} onValueChange={(v) => setView(v as 'weekly' | 'monthly')} className="w-full sm:w-auto">
+          <TabsList className="grid grid-cols-2 w-full sm:w-auto bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
             <TabsTrigger value="weekly" className="text-xs rounded-lg font-semibold">Weekly</TabsTrigger>
             <TabsTrigger value="monthly" className="text-xs rounded-lg font-semibold">Monthly</TabsTrigger>
           </TabsList>
         </Tabs>
       </CardHeader>
 
-      <CardContent className="p-0 pt-6">
-        <Tabs value={view} className="space-y-6">
+      <CardContent className="p-0 pt-5 sm:pt-6">
+        <Tabs value={view} className="space-y-5 sm:space-y-6">
           
           {/* Weekly View */}
-          <TabsContent value="weekly" className="space-y-6">
+          <TabsContent value="weekly" className="space-y-5 sm:space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Total Focus</p>
-                <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(weeklyStats.totalMinutes)}</p>
+                <p className="text-base sm:text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(weeklyStats.totalMinutes)}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Daily Avg</p>
-                <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(weeklyStats.avgPerDay)}</p>
+                <p className="text-base sm:text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(weeklyStats.avgPerDay)}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Peak Day</p>
-                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{weeklyStats.maxDay?.name || '-'}</p>
+                <p className="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{weeklyStats.maxDay?.name || '-'}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Active Days</p>
-                <p className="text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{weeklyStats.studyDays} / 7</p>
+                <p className="text-base sm:text-lg font-extrabold text-amber-600 dark:text-amber-400 mt-0.5">{weeklyStats.studyDays} / 7</p>
               </div>
             </div>
 
             {/* Weekly Bar Chart */}
-            <div className="h-64 pt-2">
+            <div className="h-56 sm:h-64 pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={weeklyData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" width={36} />
                   <Tooltip content={<CustomTooltip />} />
                   <Bar dataKey="minutes" fill="#4f46e5" radius={[6, 6, 0, 0]} />
                 </BarChart>
@@ -190,33 +196,33 @@ const StudySummaryCharts = ({ sessions }: StudySummaryChartsProps) => {
           </TabsContent>
 
           {/* Monthly View */}
-          <TabsContent value="monthly" className="space-y-6">
+          <TabsContent value="monthly" className="space-y-5 sm:space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Monthly Total</p>
-                <p className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(monthlyStats.totalMinutes)}</p>
+                <p className="text-base sm:text-lg font-extrabold text-indigo-600 dark:text-indigo-400 mt-0.5">{formatMinutes(monthlyStats.totalMinutes)}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Weekly Avg</p>
-                <p className="text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(monthlyStats.avgPerWeek)}</p>
+                <p className="text-base sm:text-lg font-extrabold text-blue-600 dark:text-blue-400 mt-0.5">{formatMinutes(monthlyStats.avgPerWeek)}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Best Week</p>
-                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{monthlyStats.maxWeek?.name || '-'}</p>
+                <p className="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">{monthlyStats.maxWeek?.name || '-'}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                 <p className="text-[11px] font-semibold text-slate-500">Overall Trend</p>
-                <p className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">Active Track</p>
+                <p className="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">Active Track</p>
               </div>
             </div>
 
             {/* Weekly Area Chart */}
-            <div className="h-64 pt-2">
+            <div className="h-56 sm:h-64 pt-2">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={monthlyData}>
                   <CartesianGrid strokeDasharray="3 3" className="stroke-slate-200 dark:stroke-slate-800" />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" />
+                  <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} unit="m" width={36} />
                   <Tooltip content={<CustomTooltip />} />
                   <Area type="monotone" dataKey="minutes" stroke="#4f46e5" fill="#4f46e5" fillOpacity={0.2} strokeWidth={2} />
                 </AreaChart>

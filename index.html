@@ -2,7 +2,8 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
     <title>Campus Nexus — Student Operating System</title>
     <meta name="description" content="Campus Nexus is your ultimate student OS. Manage coursework, calculate CGPA, track study sessions, monitor budgets, and connect with your campus." />
     <meta name="author" content="Campus Nexus" />
@@ -17,23 +18,27 @@
     <meta name="theme-color" content="#4f46e5" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Campus Nexus" />
 
     <!-- Icons -->
-    <link rel="icon" type="image/png" href="/campus-nexus-logo.png" />
+    <link rel="icon" type="image/svg+xml" href="/pwa-icon.svg" />
+    <link rel="icon" type="image/png" sizes="512x512" href="/campus-nexus-logo.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="apple-touch-icon" href="/campus-nexus-logo.png" />
 
-    <!-- Open Graph / Social Media -->
+    <!-- Canonical & Open Graph / Social Media -->
+    <link rel="canonical" href="https://campus.deepindersingh.me/" />
+    <meta property="og:url" content="https://campus.deepindersingh.me/" />
     <meta property="og:title" content="Campus Nexus — Student Operating System" />
     <meta property="og:description" content="All-in-one smart academic & student operating system for tasks, GPA calculation, budget, and focus sessions." />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="/campus-nexus-logo.png" />
+    <meta property="og:image" content="https://campus.deepindersingh.me/campus-nexus-logo.png" />
 
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Campus Nexus" />
     <meta name="twitter:description" content="Smart academic & student productivity operating system" />
-    <meta name="twitter:image" content="/campus-nexus-logo.png" />
+    <meta name="twitter:image" content="https://campus.deepindersingh.me/campus-nexus-logo.png" />
   </head>
 
   <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 antialiased font-sans">

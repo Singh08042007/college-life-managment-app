@@ -1,175 +1,205 @@
 <div align="center">
-  <img src="public/campus-nexus-logo.png" alt="Campus Nexus Logo" width="140" height="140" style="border-radius: 24px; box-shadow: 0 10px 25px rgba(79, 70, 229, 0.3);" />
-  
-  # 🎓 Campus Nexus
-  ### *The Ultimate All-in-One Student Operating System*
+  <img src="public/campus-nexus-logo.png" alt="Campus Nexus Logo" width="128" height="128" style="border-radius: 20px; border: 1px solid #e2e8f0; background: #ffffff; padding: 6px;" />
 
+  # Campus Nexus
+  ### *The Modern, Encrypted Student Operating System*
+
+  [![Live App](https://img.shields.io/badge/Live_Website-campus.deepindersingh.me-4F46E5?style=for-the-badge&logo=vercel&logoColor=white)](https://campus.deepindersingh.me/)
   [![React](https://img.shields.io/badge/React-18.3-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
   [![TypeScript](https://img.shields.io/badge/TypeScript-5.5-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
   [![Vite](https://img.shields.io/badge/Vite-5.4-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
-  [![TailwindCSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-  [![Supabase](https://img.shields.io/badge/Supabase-Database_%26_Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+  [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-3.4-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
+  [![Supabase](https://img.shields.io/badge/Supabase-Postgres_%26_PKCE_Auth-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+  [![Encryption](https://img.shields.io/badge/Encryption-AES--256--GCM-059669?style=for-the-badge&logo=letsencrypt&logoColor=white)](#security--encryption-architecture)
+  [![Zod](https://img.shields.io/badge/Validation-Zod_Schemas-3E67B1?style=for-the-badge)](https://zod.dev/)
   [![PWA Ready](https://img.shields.io/badge/PWA-Installable-5A0FC8?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
 
-  ---
+  <br />
 
-  [🌐 Live Demo](https://collegemanagment.lovable.app/) • [✨ Features](#-key-features) • [🚀 Quick Start](#-getting-started) • [🛠️ Tech Stack](#%EF%B8%8F-tech-stack)
+  [Live App (`campus.deepindersingh.me`)](https://campus.deepindersingh.me/) • [Features](#-key-features) • [Security & Encryption](#-security--encryption-architecture) • [Mobile & PWA](#-mobile-first--pwa-experience) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Project Structure](#-project-structure)
 
 </div>
 
-<br />
+---
 
-## 📌 Executive Summary
+## Overview
 
-**Campus Nexus** is a modern, enterprise-grade web application designed to empower college students to master their academic journey, boost productivity, manage personal finances, and connect with their campus community—all from a unified, intuitive dashboard.
-
-Built with performance, responsiveness, and aesthetics in mind, **Campus Nexus** features dynamic glassmorphism dark/light UI, offline PWA support, interactive data visualizers, keyboard command navigation, and real-time backend synchronization.
+**Campus Nexus** ([https://campus.deepindersingh.me/](https://campus.deepindersingh.me/)) is a full-stack academic and personal productivity web application built for college students. It unifies coursework tracking, study heatmaps, CGPA forecasting, Pomodoro focus cycles, task boards, multi-currency budgeting, and authenticated campus chat inside a fast, mobile-first light/dark interface backed by client-side **AES-256-GCM encryption** and **Supabase Row-Level Security**.
 
 ---
 
-## ✨ Key Features
+## Key Features
 
-### 📊 1. Overview Dashboard & Analytics
-- **Live Clock & Date Header**: Displays current date, day, and real-time clock.
-- **Academic Metrics Grid**: At-a-glance cards for total tasks, completed assignments, upcoming deadlines, total courses, and budget health.
-- **Daily Progress Bar**: Interactive daily goal completion visualizer.
-
-### 📅 2. Yearly Study Heatmap & Tracker
-- **GitHub-style Heatmap Graph**: Visualize daily study activity and consistency across 365 days.
-- **Session Logger**: Record daily study duration, notes, and topic achievements.
-
-### 🎯 3. CGPA Calculator & Goal Simulator
-- **Predicted CGPA Simulator**: Calculate current GPA/CGPA based on credit weightings and course grades.
-- **Graduation Score Targeter**: Simulate required future semester grades to achieve target CGPA goals.
-
-### 📚 4. Course Manager
-- **Course Repository**: Store course titles, codes, credit units, instructor contacts, and classroom locations.
-- **Syllabus & Grade Tracker**: Keep syllabus details organized by semester.
-
-### ⏱️ 5. Focus Pomodoro Timer
-- **Custom Focus Sessions**: Scientifically backed 25/5 focus and break intervals.
-- **Productivity Streaks**: Track completed focus sessions with audio notifications and visual timers.
-
-### ✅ 6. Interactive Task Board
-- **Kanban & List Views**: Organize tasks by status (*To Do*, *In Progress*, *Completed*).
-- **Prioritization & Deadlines**: Tag tasks with high/medium/low priority, categories, and due dates.
-
-### 💰 7. Budget & Expense Manager
-- **Financial Health Monitor**: Set monthly budgets and track daily student expenses.
-- **Spending Analytics**: Categorized charts for food, books, transport, and leisure expenses.
-
-### 💬 8. Campus Chat & Community
-- **Student Discussion Board**: Share notes, ask questions, and post campus updates in real-time.
-
-### ⚡ 9. Command Palette (`Cmd + K` / `Ctrl + K`)
-- **Global Keyboard Navigation**: Instant search across navigation tabs, quick actions, and setting preferences.
-
-### 📱 10. Mobile Responsive & PWA Ready
-- **Mobile Drawer Menu**: Smooth slide-in mobile navigation drawer with backdrop click-outside dismissal and mobile close triggers.
-- **Installable PWA**: Install directly on iOS, Android, macOS, or Windows for fast offline capability.
-
----
-
-## 🛠️ Tech Stack
-
-| Domain | Technologies |
+| Module | Highlights |
 | :--- | :--- |
-| **Frontend Framework** | [React 18](https://react.dev/) + [Vite](https://vitejs.dev/) |
-| **Language** | [TypeScript](https://www.typescriptlang.org/) |
-| **Styling & Design System** | [Tailwind CSS](https://tailwindcss.com/) + Glassmorphism + Radix UI primitives |
-| **Icons** | [Lucide React](https://lucide.dev/) |
-| **Database & Auth** | [Supabase](https://supabase.com/) (PostgreSQL + Auth + Realtime) |
-| **Notifications** | [Sonner](https://sonner.emilkowal.ski/) |
-| **PWA & Offline** | Service Worker + Web App Manifest |
+| **Overview Dashboard** | Real-time clock & greeting, academic metrics grid, task execution progress bar, consecutive study streak counter, and 7-day study duration area chart. |
+| **365-Day Study Heatmap & Trends** | Live stopwatch timer, GitHub-style 365-day activity matrix, encrypted session notes, and weekly/monthly Recharts breakdowns. |
+| **CGPA Calculator & Target Simulator** | Auto-loads enrolled courses or accepts custom subjects on a 10.0 grade-point scale, plus a target GPA simulator for remaining credits. |
+| **Course Manager** | Stores course codes, credit totals, instructors, class schedules, locations, and encrypted syllabus notes. |
+| **Pomodoro Focus Hub** | Circular SVG countdown ring with validated work/short-break/long-break durations, Web Audio completion chime, and daily session tally. |
+| **Task & Assignment Board** | Grid & Kanban views, priority/status filtering, overdue indicators, and encrypted task titles and descriptions. |
+| **Budget & Expense Manager** | Multi-currency support (`USD`, `INR`, `EUR`, `GBP`, `JPY`), custom color-coded categories, budget plans, progress bars, and encrypted expense descriptions. |
+| **Campus Community Chat** | Real-time authenticated channel via Supabase Realtime with client-side burst rate limiting and message deletion. |
+| **Command Palette (`Cmd/Ctrl + K`)** | Instant keyboard navigation across all tabs, quick actions, theme switching, and sign-out. |
+| **Profile & Security Center** | Encrypted student PII, Canvas-compressed avatar uploads, live password updater, one-click legacy record encryption, and global session revocation. |
 
 ---
 
-## 🚀 Getting Started
+## Security & Encryption Architecture
+
+Campus Nexus follows a defense-in-depth security model across the browser, network headers, and PostgreSQL database:
+
+1. **Client-Side AES-256-GCM Field Encryption (`src/lib/crypto.ts`)**
+   - Sensitive fields — task `title` & `description`, course `description`, expense `description`, study session `notes`, and profile PII (`student_id`, `phone`, `address`, `bio`) — are encrypted in the browser before leaving the client.
+   - Keys are derived per user via **PBKDF2 (SHA-256, 310,000 iterations)** into a non-extractable 256-bit `AES-GCM` `CryptoKey`.
+   - Every write uses a fresh 96-bit random IV and Additional Authenticated Data (`${userId}:${context}`) to prevent ciphertext tampering or cross-record substitution.
+   - Backward-compatible: legacy unencrypted rows remain readable and can be upgraded in one click from **Settings → Security & Encryption Center → Encrypt Legacy Records**.
+
+2. **Encrypted Browser Token & Preference Vault (`src/lib/secureStorage.ts`)**
+   - Generates a browser-local **non-extractable AES-256-GCM key** stored in IndexedDB (`campus-nexus-keystore`).
+   - Encrypts Supabase session tokens and saved preferences (`theme`, `currency`, heartbeat timestamp) at rest in `localStorage` (`enc:ls:v1:`).
+
+3. **Authentication & Session Protection (`src/integrations/supabase/client.ts`, `src/components/AuthPage.tsx`, `src/components/Dashboard.tsx`)**
+   - Enforces HTTPS Supabase endpoints and uses **PKCE auth flow** (`flowType: 'pkce'`), with zero hardcoded credentials in source or CI workflows.
+   - Strong password policy (8+ chars, upper, lower, number, special character) with live strength meter, non-enumerating auth errors, 5-attempt / 30-second brute-force cooldown, and Forgot Password reset flow.
+   - 60-minute inactivity lock, **Sign Out All Devices** (`scope: 'global'`), and full cleanup of in-memory keys, encrypted storage, React Query cache, and Service Worker cache on sign-out.
+
+4. **Input Validation, XSS Defense & HTTP Security Headers**
+   - All forms are validated and sanitized through centralized **Zod schemas** (`src/lib/validation.ts`).
+   - Avatar uploads only allow raster images (`PNG`, `JPEG`, `WebP`), strip EXIF/polyglot payloads via `<canvas>` resizing (`<= 256×256`), and block `javascript:`, `http:`, and `data:image/svg+xml` URLs.
+   - [vercel.json](vercel.json) enforces `Strict-Transport-Security`, `Content-Security-Policy`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`.
+   - Production builds disable source maps (`sourcemap: false` in [vite.config.ts](vite.config.ts)).
+
+5. **PostgreSQL Row-Level Security & Constraints (`supabase/full_schema.sql`)**
+   - RLS enabled across all tables with `USING` and `WITH CHECK` policies scoped to `auth.uid()`, authenticated-only `community_messages` reads, `SET search_path = ''` functions, `updated_at` triggers, and SQL `CHECK` constraints.
+
+---
+
+## Mobile-First & PWA Experience
+
+- **Thumb-Friendly Mobile Navigation**: Fixed bottom navigation bar (`Home`, `Tasks`, `Focus`, `Budget`, `More`) paired with a scroll-locked slide-in drawer (`100dvh`) and `Escape` dismissal.
+- **Responsive Layouts**: Adaptive header search trigger on phones, wrapping 2×2 tabs in Budget Manager, 2-row subject rows in CGPA Calculator, `16px` mobile inputs to prevent iOS Safari zoom, accessible pinch-zoom (`viewport-fit=cover`), and safe-area inset support.
+- **Installable PWA**: Light-theme minimalistic brand icons (`512×512`, `192×192`, SVG, multi-res `.ico`), updated [manifest.json](public/manifest.json), and hardened offline Service Worker (`campus-nexus-v2` in [sw.js](public/sw.js)) that caches static assets while excluding API/auth endpoints.
+
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend** | React 18.3, TypeScript 5.5, Vite 5.4, React Router 6 |
+| **UI & Styling** | Tailwind CSS 3.4, Radix UI / shadcn/ui, Lucide Icons, Sonner |
+| **State & Charts** | TanStack React Query 5, Recharts 2.12, date-fns |
+| **Security & Validation** | Web Crypto API (AES-256-GCM + PBKDF2), IndexedDB Keystore, Zod 3.23 |
+| **Backend & Hosting** | Supabase (PostgreSQL, Auth PKCE, Realtime), Vercel |
+
+---
+
+## Getting Started
 
 ### Prerequisites
-Make sure you have the following installed locally:
-- [Node.js](https://nodejs.org/) (v18.0.0 or higher)
-- [npm](https://www.npmjs.com/) or [bun](https://bun.sh/)
+- [Node.js](https://nodejs.org/) v18+ (tested with Node v24)
+- [Supabase](https://supabase.com/) project
 
-### Installation & Setup
+### Local Setup
 
-1. **Clone the repository**:
+1. **Clone the repository**
    ```bash
    git clone https://github.com/Singh08042007/college-life-managment-app.git
    cd college-life-managment-app
    ```
 
-2. **Install dependencies**:
+2. **Install dependencies**
    ```bash
    npm install
    ```
 
-3. **Configure Environment Variables**:
-   Create a `.env` file in the root directory and add your Supabase credentials:
+3. **Configure environment variables**
+   Copy `.env.example` to `.env` and fill in your credentials:
    ```env
-   VITE_SUPABASE_URL=https://your-supabase-project-id.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
+   VITE_SUPABASE_PROJECT_ID="your_supabase_project_id"
+   VITE_SUPABASE_URL="https://your-supabase-project-id.supabase.co"
+   VITE_SUPABASE_PUBLISHABLE_KEY="your_supabase_publishable_key"
+   VITE_ENCRYPTION_KEY="generate_a_strong_32_char_random_secret_here"
    ```
 
-4. **Run the development server**:
+4. **Set up the Supabase database**
+   - For a **new database**, run [supabase/full_schema.sql](supabase/full_schema.sql) in the Supabase SQL Editor.
+   - For an **existing deployment**, apply [supabase/migrations/20261213000000_security_hardening.sql](supabase/migrations/20261213000000_security_hardening.sql) to add the latest RLS, trigger, and `CHECK` constraint upgrades.
+
+5. **Run locally**
    ```bash
    npm run dev
    ```
-   Open `http://localhost:8080` in your browser.
+   Open `http://localhost:8080`.
 
-5. **Build for Production**:
+6. **Build for production**
    ```bash
    npm run build
    ```
 
+### Deployment Notes (Vercel & GitHub Actions)
+- Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, and `VITE_ENCRYPTION_KEY` in your Vercel project environment variables.
+- If using the keep-alive workflow ([.github/workflows/keep-alive.yml](.github/workflows/keep-alive.yml)), configure `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` in GitHub Actions Repository Secrets.
+
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 college-life-managment-app/
+├── .github/workflows/
+│   └── keep-alive.yml                             # Scheduled Supabase keep-alive ping (uses GitHub Secrets)
 ├── public/
-│   ├── campus-nexus-logo.png    # Primary high-res app logo
-│   ├── manifest.json            # PWA manifest
-│   └── sw.js                    # Offline Service Worker
+│   ├── campus-nexus-logo.png                      # 512x512 light-theme minimalistic PNG logo
+│   ├── logo.png                                   # 512x512 logo copy
+│   ├── icon-192.png                               # 192x192 PWA icon
+│   ├── pwa-icon.svg                               # Vector light-theme app icon
+│   ├── favicon.ico                                # Multi-resolution favicon (16/32/48)
+│   ├── manifest.json                              # PWA manifest
+│   └── sw.js                                      # Offline Service Worker (campus-nexus-v2)
 ├── src/
 │   ├── components/
 │   │   ├── dashboard/
-│   │   │   ├── DashboardHeader.tsx   # Top navigation header & live clock
-│   │   │   ├── NavigationTabs.tsx    # Mobile/Desktop tab bar
-│   │   │   ├── OverviewTab.tsx       # Analytics dashboard
-│   │   │   ├── Sidebar.tsx           # Collapsible & mobile navigation sidebar
-│   │   │   ├── StatsGrid.tsx         # Dashboard metrics summary
-│   │   │   └── WelcomeHeader.tsx     # Personalized welcome card
-│   │   ├── ui/                       # Reusable UI component library
-│   │   ├── AuthPage.tsx              # Authentication (Sign in / Sign up)
-│   │   ├── BudgetManager.tsx         # Expense & financial tracker
-│   │   ├── CGPACalculator.tsx        # GPA prediction tool
-│   │   ├── CommandPalette.tsx        # Quick navigation palette
-│   │   ├── Community.tsx             # Campus chat forum
-│   │   ├── CourseManager.tsx         # Academic courses manager
-│   │   ├── Dashboard.tsx             # Root dashboard controller
-│   │   ├── PomodoroTimer.tsx         # Focus timer component
-│   │   ├── ProfileManager.tsx        # Student user settings
-│   │   ├── PWAInstallPrompt.tsx      # PWA installation banner
-│   │   ├── TaskManager.tsx           # Kanban task board
-│   │   └── YearlyTracker.tsx         # Daily study heatmap
-│   ├── integrations/                 # Supabase client & auto-generated schemas
-│   ├── pages/                        # App page entrypoints
-│   ├── App.tsx                       # Main application component
-│   └── main.tsx                      # Vite React mounting point
-├── index.html                        # Main HTML entry with SEO metadata
-├── tailwind.config.ts                # Tailwind CSS configuration
-├── vite.config.ts                    # Vite build configuration
-└── README.md                         # Project documentation
+│   │   │   ├── DashboardHeader.tsx                # Responsive header, clock & mobile search trigger
+│   │   │   ├── OverviewTab.tsx                    # Analytics bento grid & 7-day study chart
+│   │   │   └── Sidebar.tsx                        # Collapsible desktop sidebar & mobile drawer
+│   │   ├── ui/                                    # Radix / shadcn UI primitives
+│   │   ├── AuthPage.tsx                           # PKCE Sign In/Up, strength meter, lockout, reset modal
+│   │   ├── BudgetManager.tsx                      # Categories, budgets & encrypted expense tracker
+│   │   ├── CGPACalculator.tsx                     # GPA calculator & target score simulator
+│   │   ├── CommandPalette.tsx                     # Cmd/Ctrl+K quick navigation palette
+│   │   ├── Community.tsx                          # Rate-limited realtime campus chat
+│   │   ├── CourseManager.tsx                      # Course schedule & encrypted syllabus notes
+│   │   ├── CurrencySelector.tsx                   # Multi-currency selector
+│   │   ├── Dashboard.tsx                          # Root dashboard, idle lock & mobile bottom nav
+│   │   ├── PomodoroTimer.tsx                      # Configurable focus & break timer
+│   │   ├── ProfileManager.tsx                     # Encrypted PII, avatar compression & Security Center
+│   │   ├── PWAInstallPrompt.tsx                   # Install prompt banner
+│   │   ├── StudySummaryCharts.tsx                 # Weekly/monthly study charts
+│   │   ├── TaskManager.tsx                        # Grid/Kanban task board with encrypted tasks
+│   │   ├── ThemeSelector.tsx                      # Light/Dark mode toggle
+│   │   └── YearlyTracker.tsx                      # 365-day study heatmap & encrypted session notes
+│   ├── hooks/                                     # useTheme, use-mobile, use-toast
+│   ├── integrations/supabase/                     # Hardened Supabase client & generated DB types
+│   ├── lib/
+│   │   ├── crypto.ts                              # AES-256-GCM + PBKDF2 field encryption helpers
+│   │   ├── secureStorage.ts                       # IndexedDB-backed encrypted localStorage adapter
+│   │   ├── validation.ts                          # Zod schemas, sanitization & avatar compression
+│   │   ├── currency.ts                            # Shared currency symbols & metadata
+│   │   └── pingSupabase.ts                        # Authenticated keep-alive ping
+│   └── pages/                                     # Index & NotFound routes
+├── supabase/
+│   ├── full_schema.sql                            # Full hardened schema & RLS policies
+│   └── migrations/
+│       └── 20261213000000_security_hardening.sql  # Idempotent security hardening migration
+├── index.html                                     # SEO, Open Graph & PWA metadata
+├── vercel.json                                    # Security headers, CSP & SPA rewrites
+└── vite.config.ts                                 # Vite config (sourcemap disabled in prod)
 ```
 
 ---
 
-## 📄 License
-
-Distributed under the **MIT License**. See `LICENSE` for details.
-
 <div align="center">
-  <sub>Built with ❤️ for students worldwide by <b>Campus Nexus Team</b></sub>
+  <sub>Live at <a href="https://campus.deepindersingh.me/">https://campus.deepindersingh.me/</a> • Distributed under the <b>MIT License</b></sub>
 </div>

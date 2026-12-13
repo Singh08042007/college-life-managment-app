@@ -1,32 +1,38 @@
 import { supabase } from '@/integrations/supabase/client';
+import { secureStorage } from '@/lib/secureStorage';
+
+const PING_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
 /**
- * Sends a lightweight query to Supabase to keep session active
- * and log database heartbeat.
+ * Sends a lightweight authenticated query to Supabase to keep the project active.
  */
 export const pingSupabase = async (): Promise<boolean> => {
   try {
-    const lastPing = localStorage.getItem('supabase_last_ping');
+    const { data: sessionData } = await supabase.auth.getSession();
+    const userId = sessionData.session?.user?.id;
+    if (!userId) {
+      return false;
+    }
+
+    const lastPing = await secureStorage.getItem('supabase_last_ping');
     const now = Date.now();
 
-    // Only send ping if last ping was more than 12 hours ago
-    if (lastPing && now - parseInt(lastPing, 10) < 12 * 60 * 60 * 1000) {
+    if (lastPing && now - parseInt(lastPing, 10) < PING_INTERVAL_MS) {
       return true;
     }
 
-    // Lightweight query
     const { error } = await supabase
-      .from('community_messages')
+      .from('profiles')
       .select('id')
-      .limit(1);
+      .eq('id', userId)
+      .maybeSingle();
 
     if (!error) {
-      localStorage.setItem('supabase_last_ping', now.toString());
-      console.log('⚡ Supabase keep-alive heartbeat successful');
+      await secureStorage.setItem('supabase_last_ping', now.toString());
       return true;
     }
-  } catch (err) {
-    console.warn('Supabase ping check failed silently:', err);
+  } catch {
+    // Silent failure for background heartbeat
   }
   return false;
 };

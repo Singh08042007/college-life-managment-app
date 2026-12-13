@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -8,6 +8,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { toast } from '@/hooks/use-toast';
 import { format, subDays, startOfDay, eachDayOfInterval } from 'date-fns';
 import StudySummaryCharts from './StudySummaryCharts';
+import { encryptNullableField, decryptNullableField } from '@/lib/crypto';
+import { studySessionSchema, getFirstZodError } from '@/lib/validation';
 
 interface StudySession {
   id: string;
@@ -33,9 +35,32 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
   const startTimeRef = useRef<number>(0);
 
+  const fetchSessions = useCallback(async () => {
+    const oneYearAgo = format(subDays(new Date(), 365), 'yyyy-MM-dd');
+    const { data, error } = await supabase
+      .from('study_sessions')
+      .select('*')
+      .eq('user_id', userId)
+      .gte('date', oneYearAgo)
+      .order('date', { ascending: false });
+
+    if (error) {
+      toast({ title: 'Error fetching sessions', description: error.message, variant: 'destructive' });
+      return;
+    }
+
+    const decrypted = await Promise.all(
+      (data || []).map(async (session) => ({
+        ...session,
+        notes: await decryptNullableField(session.notes, userId, 'study_sessions:notes'),
+      }))
+    );
+    setSessions(decrypted);
+  }, [userId]);
+
   useEffect(() => {
     fetchSessions();
-  }, [userId]);
+  }, [fetchSessions]);
 
   useEffect(() => {
     if (isRunning) {
@@ -54,22 +79,6 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
     };
   }, [isRunning]);
 
-  const fetchSessions = async () => {
-    const oneYearAgo = format(subDays(new Date(), 365), 'yyyy-MM-dd');
-    const { data, error } = await supabase
-      .from('study_sessions')
-      .select('*')
-      .eq('user_id', userId)
-      .gte('date', oneYearAgo)
-      .order('date', { ascending: false });
-
-    if (error) {
-      toast({ title: 'Error fetching sessions', description: error.message, variant: 'destructive' });
-    } else {
-      setSessions(data || []);
-    }
-  };
-
   const handleStart = () => {
     setIsRunning(true);
   };
@@ -80,7 +89,11 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
 
   const handleStop = () => {
     if (elapsedSeconds < 60) {
-      toast({ title: 'Session too short', description: 'Study for at least 1 minute to save.', variant: 'destructive' });
+      toast({
+        title: 'Session too short',
+        description: 'Study for at least 1 minute to save.',
+        variant: 'destructive',
+      });
       setIsRunning(false);
       setElapsedSeconds(0);
       return;
@@ -91,18 +104,40 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
 
   const handleSaveSession = async () => {
     const durationMinutes = Math.floor(elapsedSeconds / 60);
-    
+    const parsed = studySessionSchema.safeParse({
+      duration_minutes: durationMinutes,
+      notes,
+    });
+
+    if (!parsed.success) {
+      toast({
+        title: 'Invalid session input',
+        description: getFirstZodError(parsed.error),
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const encryptedNotes = await encryptNullableField(
+      parsed.data.notes,
+      userId,
+      'study_sessions:notes'
+    );
+
     const { error } = await supabase.from('study_sessions').insert({
       user_id: userId,
       date: format(new Date(), 'yyyy-MM-dd'),
-      duration_minutes: durationMinutes,
-      notes: notes.trim() || null,
+      duration_minutes: parsed.data.duration_minutes,
+      notes: encryptedNotes,
     });
 
     if (error) {
       toast({ title: 'Error saving session', description: error.message, variant: 'destructive' });
     } else {
-      toast({ title: 'Session saved!', description: `Logged ${durationMinutes} minutes of study.` });
+      toast({
+        title: 'Session encrypted & saved!',
+        description: `Logged ${parsed.data.duration_minutes} minutes of study.`,
+      });
       setElapsedSeconds(0);
       setNotes('');
       setShowNotesModal(false);
@@ -115,21 +150,21 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
     const mins = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
     if (hrs > 0) {
-      return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      return `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs
+        .toString()
+        .padStart(2, '0')}`;
     }
     return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
   };
 
-  // Generate days for the last 365 days
   const today = new Date();
   const daysInYear = eachDayOfInterval({
     start: subDays(today, 364),
     end: today,
   });
 
-  // Map sessions to dates and calculate levels (0-4)
   const sessionMap = new Map<string, number>();
-  sessions.forEach(s => {
+  sessions.forEach((s) => {
     const current = sessionMap.get(s.date) || 0;
     sessionMap.set(s.date, current + s.duration_minutes);
   });
@@ -142,7 +177,7 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
     return 4;
   };
 
-  const heatmapData = daysInYear.map(day => {
+  const heatmapData = daysInYear.map((day) => {
     const dateKey = format(day, 'yyyy-MM-dd');
     const minutes = sessionMap.get(dateKey) || 0;
     return {
@@ -153,7 +188,6 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
     };
   });
 
-  // Group into weeks (7 days each)
   const weeks: (typeof heatmapData[0])[][] = [];
   for (let i = 0; i < heatmapData.length; i += 7) {
     weeks.push(heatmapData.slice(i, i + 7));
@@ -171,22 +205,21 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
   };
 
   const handleDayClick = (day: typeof heatmapData[0]) => {
-    const daySessions = sessions.filter(s => s.date === day.dateKey);
+    const daySessions = sessions.filter((s) => s.date === day.dateKey);
     setSelectedDate(day.date);
     setSelectedSessions(daySessions);
     setShowDetailsModal(true);
   };
 
-  // Calculate stats
   const totalMinutes = sessions.reduce((sum, s) => sum + s.duration_minutes, 0);
   const totalHours = Math.floor(totalMinutes / 60);
   const avgMinutesPerDay = sessions.length > 0 ? Math.round(totalMinutes / sessions.length) : 0;
   const currentStreak = (() => {
     let streak = 0;
-    const today = startOfDay(new Date());
+    const startToday = startOfDay(new Date());
     for (let i = 0; i <= 365; i++) {
-      const checkDate = format(subDays(today, i), 'yyyy-MM-dd');
-      if (sessions.some(s => s.date === checkDate)) {
+      const checkDate = format(subDays(startToday, i), 'yyyy-MM-dd');
+      if (sessions.some((s) => s.date === checkDate)) {
         streak++;
       } else if (i > 0) {
         break;
@@ -196,21 +229,21 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
   })();
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header */}
       <div>
-        <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+        <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
           Study Tracker & Heatmap Analytics
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
+        <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
           Track daily focus duration, study consistency, and view yearly heatmaps
         </p>
       </div>
 
       {/* Timer Section */}
-      <Card className="card-corporate p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+      <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
         <CardHeader className="p-0 pb-4 border-b border-slate-100 dark:border-slate-800">
-          <CardTitle className="flex items-center gap-2.5 text-lg font-bold text-slate-900 dark:text-slate-100">
+          <CardTitle className="flex items-center gap-2.5 text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
             <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
               <Clock className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             </div>
@@ -218,26 +251,23 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
           </CardTitle>
         </CardHeader>
 
-        <CardContent className="p-0 pt-6">
-          <div className="flex flex-col items-center space-y-6">
-            
-            {/* Corporate Circular Timer Display */}
-            <div className="w-48 h-48 rounded-full border-4 border-indigo-600 dark:border-indigo-500 bg-slate-50 dark:bg-slate-900/80 flex flex-col items-center justify-center shadow-xs">
-              <span className="text-4xl font-mono font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
+        <CardContent className="p-0 pt-5 sm:pt-6">
+          <div className="flex flex-col items-center space-y-5 sm:space-y-6">
+            <div className="w-40 h-40 sm:w-48 sm:h-48 rounded-full border-4 border-indigo-600 dark:border-indigo-500 bg-slate-50 dark:bg-slate-900/80 flex flex-col items-center justify-center shadow-xs">
+              <span className="text-3xl sm:text-4xl font-mono font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
                 {formatTime(elapsedSeconds)}
               </span>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-semibold uppercase tracking-wider">
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-1 font-semibold uppercase tracking-wider">
                 {isRunning ? 'Session Active' : 'Ready to Focus'}
               </p>
             </div>
 
-            {/* Control Buttons */}
-            <div className="flex gap-3">
+            <div className="flex flex-wrap justify-center gap-2.5 sm:gap-3 w-full">
               {!isRunning ? (
                 <Button
                   onClick={handleStart}
                   size="lg"
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs px-6 shadow-sm"
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl text-xs sm:text-sm px-5 sm:px-6 shadow-sm h-10 sm:h-11"
                 >
                   <Play className="h-4 w-4 mr-2" />
                   Start Timer
@@ -246,7 +276,7 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
                 <Button
                   onClick={handlePause}
                   size="lg"
-                  className="bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs px-6 shadow-sm"
+                  className="bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-xl text-xs sm:text-sm px-5 sm:px-6 shadow-sm h-10 sm:h-11"
                 >
                   <Pause className="h-4 w-4 mr-2" />
                   Pause
@@ -257,7 +287,7 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
                 size="lg"
                 variant="destructive"
                 disabled={elapsedSeconds === 0}
-                className="rounded-xl text-xs px-6 font-semibold shadow-sm"
+                className="rounded-xl text-xs sm:text-sm px-5 sm:px-6 font-semibold shadow-sm h-10 sm:h-11"
               >
                 <Square className="h-4 w-4 mr-2" />
                 Stop & Save
@@ -268,65 +298,84 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
       </Card>
 
       {/* Stats Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <Card className="card-corporate p-4 bg-white dark:bg-[#111827]">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
-              <BookOpen className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <Card className="card-corporate p-3 sm:p-4 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0 flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 sm:p-2.5 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl shrink-0">
+              <BookOpen className="h-4 w-4 sm:h-5 sm:w-5 text-indigo-600 dark:text-indigo-400" />
             </div>
-            <div>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{totalHours}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Hours</p>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="card-corporate p-4 bg-white dark:bg-[#111827]">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl">
-              <Target className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-            </div>
-            <div>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{sessions.length}</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Total Sessions</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {totalHours}
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                Total Hours
+              </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="card-corporate p-4 bg-white dark:bg-[#111827]">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl">
-              <TrendingUp className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+        <Card className="card-corporate p-3 sm:p-4 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0 flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 sm:p-2.5 bg-blue-50 dark:bg-blue-950/60 rounded-xl shrink-0">
+              <Target className="h-4 w-4 sm:h-5 sm:w-5 text-blue-600 dark:text-blue-400" />
             </div>
-            <div>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{avgMinutesPerDay}m</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Avg / Session</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {sessions.length}
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                Total Sessions
+              </p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="card-corporate p-4 bg-white dark:bg-[#111827]">
-          <CardContent className="p-0 flex items-center gap-3">
-            <div className="p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl">
-              <Award className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+        <Card className="card-corporate p-3 sm:p-4 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0 flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 sm:p-2.5 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl shrink-0">
+              <TrendingUp className="h-4 w-4 sm:h-5 sm:w-5 text-emerald-600 dark:text-emerald-400" />
             </div>
-            <div>
-              <p className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">{currentStreak}d</p>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Current Streak</p>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {avgMinutesPerDay}m
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                Avg / Session
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="card-corporate p-3 sm:p-4 bg-white dark:bg-[#111827]">
+          <CardContent className="p-0 flex items-center gap-2.5 sm:gap-3">
+            <div className="p-2 sm:p-2.5 bg-amber-50 dark:bg-amber-950/60 rounded-xl shrink-0">
+              <Award className="h-4 w-4 sm:h-5 sm:w-5 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100 truncate">
+                {currentStreak}d
+              </p>
+              <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-medium truncate">
+                Current Streak
+              </p>
             </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Yearly Heatmap */}
-      <Card className="card-corporate p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
-        <CardHeader className="p-0 pb-4">
-          <CardTitle className="flex items-center gap-2.5 text-base font-extrabold text-slate-900 dark:text-slate-100">
-            <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl">
+      <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800">
+        <CardHeader className="p-0 pb-4 flex flex-row items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2.5 text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100">
+            <div className="p-2 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl shrink-0">
               <Calendar className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
             </div>
             Yearly Activity Matrix (365 Days)
           </CardTitle>
+          <span className="sm:hidden text-[11px] text-slate-400 font-medium shrink-0">
+            Swipe heatmap →
+          </span>
         </CardHeader>
         <CardContent className="p-0 pt-2">
           <div className="overflow-x-auto pb-2 custom-scrollbar">
@@ -335,9 +384,13 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
                 <div key={weekIndex} className="flex flex-col gap-1">
                   {week.map((day) => (
                     <button
+                      type="button"
                       key={day.dateKey}
                       onClick={() => handleDayClick(day)}
-                      className={`w-3 h-3 rounded-xs ${getHeatmapColor(day.level)} hover:ring-1 hover:ring-indigo-500 transition-all cursor-pointer`}
+                      aria-label={`${format(day.date, 'MMM d, yyyy')}: ${day.minutes} mins`}
+                      className={`w-3.5 h-3.5 sm:w-3 sm:h-3 rounded-xs ${getHeatmapColor(
+                        day.level
+                      )} hover:ring-1 hover:ring-indigo-500 transition-all cursor-pointer`}
                       title={`${format(day.date, 'MMM d, yyyy')}: ${day.minutes} mins`}
                     />
                   ))}
@@ -345,11 +398,11 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
               ))}
             </div>
           </div>
-          
+
           <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
             <span>Less</span>
             <div className="flex items-center gap-1">
-              {[0, 1, 2, 3, 4].map(level => (
+              {[0, 1, 2, 3, 4].map((level) => (
                 <div key={level} className={`w-3 h-3 rounded-xs ${getHeatmapColor(level)}`} />
               ))}
             </div>
@@ -363,24 +416,34 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
 
       {/* Notes Modal */}
       <Dialog open={showNotesModal} onOpenChange={setShowNotesModal}>
-        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">Log Session Notes</DialogTitle>
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+              Log Session Notes (Encrypted)
+            </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <p className="text-xs text-slate-500">
-              Completed <strong className="text-slate-900 dark:text-slate-100">{Math.floor(elapsedSeconds / 60)} minutes</strong> of study. Add optional notes below:
+              Completed{' '}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {Math.floor(elapsedSeconds / 60)} minutes
+              </strong>{' '}
+              of study. Add optional notes below:
             </p>
             <Textarea
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Topics covered, chapters read..."
               rows={3}
-              className="rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-xs"
+              maxLength={2000}
+              className="rounded-xl bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-base sm:text-sm"
             />
           </div>
           <DialogFooter className="pt-2">
-            <Button onClick={handleSaveSession} className="w-full bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold">
+            <Button
+              onClick={handleSaveSession}
+              className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs sm:text-sm font-semibold"
+            >
               Save Session Log
             </Button>
           </DialogFooter>
@@ -389,7 +452,7 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
 
       {/* Details Modal */}
       <Dialog open={showDetailsModal} onOpenChange={setShowDetailsModal}>
-        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl">
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
               {selectedDate && format(selectedDate, 'EEEE, MMMM d, yyyy')}
@@ -397,15 +460,26 @@ const YearlyTracker = ({ userId }: YearlyTrackerProps) => {
           </DialogHeader>
           <div className="space-y-3 pt-2 max-h-60 overflow-y-auto">
             {selectedSessions.length === 0 ? (
-              <p className="text-xs text-slate-500 text-center py-4">No study sessions recorded for this day.</p>
+              <p className="text-xs text-slate-500 text-center py-4">
+                No study sessions recorded for this day.
+              </p>
             ) : (
               selectedSessions.map((s) => (
-                <div key={s.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1">
+                <div
+                  key={s.id}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-1"
+                >
                   <div className="flex justify-between text-xs font-bold text-slate-900 dark:text-slate-100">
                     <span>Focus Duration</span>
-                    <span className="text-indigo-600 dark:text-indigo-400">{s.duration_minutes} mins</span>
+                    <span className="text-indigo-600 dark:text-indigo-400">
+                      {s.duration_minutes} mins
+                    </span>
                   </div>
-                  {s.notes && <p className="text-xs text-slate-500 dark:text-slate-400">{s.notes}</p>}
+                  {s.notes && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400 break-words">
+                      {s.notes}
+                    </p>
+                  )}
                 </div>
               ))
             )}

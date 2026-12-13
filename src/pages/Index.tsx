@@ -13,43 +13,42 @@ const Index: React.FC = () => {
   useEffect(() => {
     let mounted = true;
 
-    // Safety timeout: Never keep user stuck on loading screen longer than 1.5s
     const safetyTimer = setTimeout(() => {
       if (mounted) {
         setLoading(false);
       }
     }, 1500);
 
-    // Send automated keep-alive ping silently
-    pingSupabase().catch(() => {});
-
-    // Set up auth state listener
-    let subscription: any = null;
+    let subscription: { unsubscribe: () => void } | null = null;
     try {
       const authListener = supabase.auth.onAuthStateChange(
-        (event, currentSession) => {
+        (_event, currentSession) => {
           if (!mounted) return;
           setSession(currentSession);
           setUser(currentSession?.user ?? null);
           setLoading(false);
+          if (currentSession) {
+            pingSupabase().catch(() => {});
+          }
         }
       );
       subscription = authListener.data.subscription;
-    } catch (err) {
-      console.warn('Auth state change listener error:', err);
+    } catch {
       if (mounted) setLoading(false);
     }
 
-    // Check for existing session
-    supabase.auth.getSession()
+    supabase.auth
+      .getSession()
       .then(({ data }) => {
         if (!mounted) return;
         setSession(data.session);
         setUser(data.session?.user ?? null);
         setLoading(false);
+        if (data.session) {
+          pingSupabase().catch(() => {});
+        }
       })
-      .catch((error) => {
-        console.error('Error getting session:', error);
+      .catch(() => {
         if (mounted) setLoading(false);
       });
 
@@ -64,10 +63,18 @@ const Index: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-900 dark:bg-[#0b0f19] flex items-center justify-center">
+      <div className="min-h-[100dvh] bg-slate-50 dark:bg-[#0b0f19] flex items-center justify-center px-4 transition-colors duration-200">
         <div className="text-center space-y-3">
-          <img src="/campus-nexus-logo.png" alt="Campus Nexus" className="h-12 w-12 rounded-xl mx-auto object-cover animate-pulse" />
-          <p className="text-slate-300 dark:text-slate-400 text-xs font-semibold">Loading Campus Nexus...</p>
+          <div className="h-14 w-14 rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-700/80 p-1 mx-auto overflow-hidden animate-pulse">
+            <img
+              src="/campus-nexus-logo.png"
+              alt="Campus Nexus"
+              className="h-full w-full rounded-xl object-cover"
+            />
+          </div>
+          <p className="text-slate-600 dark:text-slate-400 text-xs font-semibold">
+            Loading Campus Nexus...
+          </p>
         </div>
       </div>
     );

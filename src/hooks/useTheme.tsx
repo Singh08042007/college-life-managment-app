@@ -1,5 +1,5 @@
-
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { secureStorage } from '@/lib/secureStorage';
 
 type Theme = 'light' | 'dark';
 
@@ -13,30 +13,40 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [theme, setTheme] = useState<Theme>('light');
+  const [initialized, setInitialized] = useState(false);
 
   useEffect(() => {
-    const savedTheme = localStorage.getItem('theme') as Theme;
-    if (savedTheme) setTheme(savedTheme);
+    let active = true;
+    secureStorage
+      .getItem('theme')
+      .then((saved) => {
+        if (!active) return;
+        if (saved === 'light' || saved === 'dark') {
+          setTheme(saved);
+        }
+      })
+      .finally(() => {
+        if (active) setInitialized(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
     const root = document.documentElement;
-    
-    // Remove all existing theme classes
     root.classList.remove('dark');
-    
-    // Apply dark/light theme
     if (theme === 'dark') {
       root.classList.add('dark');
     }
-    
-    localStorage.setItem('theme', theme);
-    
-    console.log('Theme applied:', { theme, classes: root.classList.toString() });
-  }, [theme]);
+
+    if (initialized) {
+      void secureStorage.setItem('theme', theme);
+    }
+  }, [theme, initialized]);
 
   const toggleTheme = () => {
-    setTheme(theme === 'light' ? 'dark' : 'light');
+    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
   return (

@@ -1,28 +1,34 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#7c3aed" />
-      <stop offset="50%" stop-color="#6366f1" />
-      <stop offset="100%" stop-color="#ec4899" />
-    </linearGradient>
-    <linearGradient id="capGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    <linearGradient id="lightBg" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#ffffff" />
-      <stop offset="100%" stop-color="#f3e8ff" />
+      <stop offset="100%" stop-color="#eef2ff" />
+    </linearGradient>
+    <linearGradient id="indigoPrimary" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#4f46e5" />
+      <stop offset="100%" stop-color="#4338ca" />
     </linearGradient>
   </defs>
-  <!-- Rounded Squircle BG -->
-  <rect width="512" height="512" rx="112" fill="url(#bg)" />
-  <!-- Inner Glow Ring -->
-  <rect x="24" y="24" width="464" height="464" rx="96" fill="none" stroke="#ffffff" stroke-opacity="0.2" stroke-width="8" />
-  
-  <!-- Graduation Cap Icon -->
-  <g transform="translate(96, 110) scale(1.25)">
-    <!-- Cap Top Diamond -->
-    <path d="M 128,40 L 240,96 L 128,152 L 16,96 Z" fill="url(#capGrad)" />
-    <!-- Cap Underneath Base -->
-    <path d="M 56,128 L 56,180 C 56,215 128,230 128,230 C 128,230 200,215 200,180 L 200,128" fill="none" stroke="url(#capGrad)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
-    <!-- Tassel -->
-    <path d="M 216,110 L 216,190 C 216,200 210,210 200,210" fill="none" stroke="#fde047" stroke-width="10" stroke-linecap="round" />
-    <circle cx="200" cy="215" r="10" fill="#fde047" />
-  </g>
+  <!-- Clean Light Squircle Container -->
+  <rect width="512" height="512" rx="112" fill="url(#lightBg)" />
+  <rect x="4" y="4" width="504" height="504" rx="108" fill="none" stroke="#e2e8f0" stroke-width="4" />
+
+  <!-- Minimalist Mortarboard Diamond with Nexus Cutout -->
+  <path
+    d="M 256,88 L 418,176 L 310,234 A 62,62 0 0 0 202,234 L 94,176 Z"
+    fill="url(#indigoPrimary)"
+  />
+
+  <!-- Central Nexus Node -->
+  <circle cx="256" cy="248" r="46" fill="#818cf8" />
+
+  <!-- Interlocking Open-Book Chevron Base -->
+  <path
+    d="M 134,252 L 256,318 L 378,252 L 378,354 L 256,422 L 134,354 Z"
+    fill="url(#indigoPrimary)"
+  />
+  <path
+    d="M 174,274 L 256,318 L 338,274 L 338,342 L 256,422 L 174,342 Z"
+    fill="#818cf8"
+  />
 </svg>

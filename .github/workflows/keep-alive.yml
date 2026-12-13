@@ -15,13 +15,9 @@ jobs:
           SUPABASE_URL="${{ secrets.VITE_SUPABASE_URL }}"
           SUPABASE_KEY="${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}"
 
-          # Fallback to direct project URL if secrets are not set in GitHub UI
-          if [ -z "$SUPABASE_URL" ]; then
-            SUPABASE_URL="https://qcbspzocfjdtyimdmheq.supabase.co"
-          fi
-
-          if [ -z "$SUPABASE_KEY" ]; then
-            SUPABASE_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFjYnNwem9jZmpkdHlpbWRtaGVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTIyMTM0MzgsImV4cCI6MjA2Nzc4OTQzOH0.KkrdJqajIhdRBOvXrukZJ5jCo6vaZ4sFrbJY0R17igo"
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "ERROR: Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY in GitHub Actions Secrets."
+            exit 1
           fi
 
           echo "Sending automated keep-alive ping to Supabase..."
@@ -34,5 +30,6 @@ jobs:
           if [ "$RESPONSE" -eq 200 ] || [ "$RESPONSE" -eq 204 ]; then
             echo "Successfully pinged Supabase! Project is active."
           else
-            echo "Ping completed with status $RESPONSE."
+            echo "Ping failed with status $RESPONSE."
+            exit 1
           fi

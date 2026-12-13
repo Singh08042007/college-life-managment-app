@@ -5,12 +5,16 @@
 
 -- 1. UTILITY FUNCTIONS & TRIGGERS
 CREATE OR REPLACE FUNCTION public.update_updated_at_column()
-RETURNS TRIGGER AS $$
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = ''
+AS $$
 BEGIN
   NEW.updated_at = now();
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql;
+$$;
 
 -- 2. PROFILES TABLE
 CREATE TABLE IF NOT EXISTS public.profiles (
@@ -25,7 +29,11 @@ CREATE TABLE IF NOT EXISTS public.profiles (
   bio TEXT,
   avatar_url TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT profiles_gpa_range CHECK (gpa IS NULL OR (gpa >= 0 AND gpa <= 10)),
+  CONSTRAINT profiles_phone_len CHECK (phone IS NULL OR char_length(phone) <= 500),
+  CONSTRAINT profiles_bio_len CHECK (bio IS NULL OR char_length(bio) <= 4000),
+  CONSTRAINT profiles_avatar_len CHECK (avatar_url IS NULL OR char_length(avatar_url) <= 400000)
 );
 
 -- Automatic Profile Creation Trigger on Auth Signup
@@ -66,7 +74,9 @@ CREATE TABLE IF NOT EXISTS public.courses (
   credits INTEGER NOT NULL DEFAULT 3,
   description TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT courses_credits_range CHECK (credits >= 0 AND credits <= 30),
+  CONSTRAINT courses_description_len CHECK (description IS NULL OR char_length(description) <= 10000)
 );
 
 -- 4. TASKS TABLE
@@ -79,7 +89,11 @@ CREATE TABLE IF NOT EXISTS public.tasks (
   priority TEXT NOT NULL DEFAULT 'Medium',
   status TEXT NOT NULL DEFAULT 'active',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT tasks_priority_valid CHECK (priority IN ('Low', 'Medium', 'High')),
+  CONSTRAINT tasks_status_valid CHECK (status IN ('active', 'completed')),
+  CONSTRAINT tasks_title_len CHECK (char_length(title) >= 1 AND char_length(title) <= 2000),
+  CONSTRAINT tasks_description_len CHECK (description IS NULL OR char_length(description) <= 10000)
 );
 
 -- 5. BUDGET CATEGORIES TABLE
@@ -87,10 +101,12 @@ CREATE TABLE IF NOT EXISTS public.budget_categories (
   id UUID NOT NULL DEFAULT gen_random_uuid() PRIMARY KEY,
   user_id UUID REFERENCES auth.users NOT NULL,
   name TEXT NOT NULL,
-  color TEXT NOT NULL DEFAULT '#8B5CF6',
+  color TEXT NOT NULL DEFAULT '#4F46E5',
   icon TEXT NOT NULL DEFAULT 'DollarSign',
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT budget_categories_name_len CHECK (char_length(name) >= 1 AND char_length(name) <= 100),
+  CONSTRAINT budget_categories_color_hex CHECK (color ~ '^#[0-9A-Fa-f]{6}$')
 );
 
 -- 6. BUDGETS TABLE
@@ -103,7 +119,10 @@ CREATE TABLE IF NOT EXISTS public.budgets (
   start_date DATE NOT NULL,
   end_date DATE NOT NULL,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT budgets_amount_positive CHECK (amount > 0),
+  CONSTRAINT budgets_period_valid CHECK (period IN ('weekly', 'monthly', 'yearly')),
+  CONSTRAINT budgets_date_order CHECK (end_date >= start_date)
 );
 
 -- 7. EXPENSES TABLE
@@ -116,7 +135,9 @@ CREATE TABLE IF NOT EXISTS public.expenses (
   date DATE NOT NULL DEFAULT CURRENT_DATE,
   receipt_url TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT expenses_amount_positive CHECK (amount > 0),
+  CONSTRAINT expenses_description_len CHECK (char_length(description) >= 1 AND char_length(description) <= 4000)
 );
 
 -- 8. STUDY SESSIONS TABLE (For Heatmap & Timer)
@@ -127,7 +148,9 @@ CREATE TABLE IF NOT EXISTS public.study_sessions (
   duration_minutes INTEGER NOT NULL DEFAULT 0,
   notes TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
-  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  updated_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT study_sessions_duration_range CHECK (duration_minutes >= 1 AND duration_minutes <= 1440),
+  CONSTRAINT study_sessions_notes_len CHECK (notes IS NULL OR char_length(notes) <= 10000)
 );
 
 -- 9. COMMUNITY MESSAGES TABLE (Live Chat)
@@ -136,8 +159,33 @@ CREATE TABLE IF NOT EXISTS public.community_messages (
   user_id UUID REFERENCES auth.users NOT NULL,
   user_name TEXT NOT NULL,
   message TEXT NOT NULL,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT now(),
+  CONSTRAINT community_messages_len CHECK (char_length(message) >= 1 AND char_length(message) <= 500)
 );
+
+-- ====================================================================
+-- UPDATED_AT TRIGGERS
+-- ====================================================================
+DROP TRIGGER IF EXISTS update_profiles_updated_at ON public.profiles;
+CREATE TRIGGER update_profiles_updated_at BEFORE UPDATE ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_courses_updated_at ON public.courses;
+CREATE TRIGGER update_courses_updated_at BEFORE UPDATE ON public.courses FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_tasks_updated_at ON public.tasks;
+CREATE TRIGGER update_tasks_updated_at BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_budget_categories_updated_at ON public.budget_categories;
+CREATE TRIGGER update_budget_categories_updated_at BEFORE UPDATE ON public.budget_categories FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_budgets_updated_at ON public.budgets;
+CREATE TRIGGER update_budgets_updated_at BEFORE UPDATE ON public.budgets FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_expenses_updated_at ON public.expenses;
+CREATE TRIGGER update_expenses_updated_at BEFORE UPDATE ON public.expenses FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+
+DROP TRIGGER IF EXISTS update_study_sessions_updated_at ON public.study_sessions;
+CREATE TRIGGER update_study_sessions_updated_at BEFORE UPDATE ON public.study_sessions FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
 
 -- ====================================================================
 -- ROW LEVEL SECURITY (RLS) POLICIES
@@ -155,7 +203,7 @@ ALTER TABLE public.community_messages ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Users can view own profile" ON public.profiles;
 CREATE POLICY "Users can view own profile" ON public.profiles FOR SELECT USING (auth.uid() = id);
 DROP POLICY IF EXISTS "Users can update own profile" ON public.profiles;
-CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id);
+CREATE POLICY "Users can update own profile" ON public.profiles FOR UPDATE USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 DROP POLICY IF EXISTS "Users can insert own profile" ON public.profiles;
 CREATE POLICY "Users can insert own profile" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
 
@@ -165,7 +213,7 @@ CREATE POLICY "Users can view own courses" ON public.courses FOR SELECT USING (a
 DROP POLICY IF EXISTS "Users can create own courses" ON public.courses;
 CREATE POLICY "Users can create own courses" ON public.courses FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own courses" ON public.courses;
-CREATE POLICY "Users can update own courses" ON public.courses FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own courses" ON public.courses FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own courses" ON public.courses;
 CREATE POLICY "Users can delete own courses" ON public.courses FOR DELETE USING (auth.uid() = user_id);
 
@@ -175,7 +223,7 @@ CREATE POLICY "Users can view own tasks" ON public.tasks FOR SELECT USING (auth.
 DROP POLICY IF EXISTS "Users can create own tasks" ON public.tasks;
 CREATE POLICY "Users can create own tasks" ON public.tasks FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own tasks" ON public.tasks;
-CREATE POLICY "Users can update own tasks" ON public.tasks FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own tasks" ON public.tasks FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own tasks" ON public.tasks;
 CREATE POLICY "Users can delete own tasks" ON public.tasks FOR DELETE USING (auth.uid() = user_id);
 
@@ -185,7 +233,7 @@ CREATE POLICY "Users can view own budget categories" ON public.budget_categories
 DROP POLICY IF EXISTS "Users can create own budget categories" ON public.budget_categories;
 CREATE POLICY "Users can create own budget categories" ON public.budget_categories FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own budget categories" ON public.budget_categories;
-CREATE POLICY "Users can update own budget categories" ON public.budget_categories FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own budget categories" ON public.budget_categories FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own budget categories" ON public.budget_categories;
 CREATE POLICY "Users can delete own budget categories" ON public.budget_categories FOR DELETE USING (auth.uid() = user_id);
 
@@ -195,7 +243,7 @@ CREATE POLICY "Users can view own budgets" ON public.budgets FOR SELECT USING (a
 DROP POLICY IF EXISTS "Users can create own budgets" ON public.budgets;
 CREATE POLICY "Users can create own budgets" ON public.budgets FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own budgets" ON public.budgets;
-CREATE POLICY "Users can update own budgets" ON public.budgets FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own budgets" ON public.budgets FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own budgets" ON public.budgets;
 CREATE POLICY "Users can delete own budgets" ON public.budgets FOR DELETE USING (auth.uid() = user_id);
 
@@ -205,7 +253,7 @@ CREATE POLICY "Users can view own expenses" ON public.expenses FOR SELECT USING 
 DROP POLICY IF EXISTS "Users can create own expenses" ON public.expenses;
 CREATE POLICY "Users can create own expenses" ON public.expenses FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own expenses" ON public.expenses;
-CREATE POLICY "Users can update own expenses" ON public.expenses FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own expenses" ON public.expenses FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own expenses" ON public.expenses;
 CREATE POLICY "Users can delete own expenses" ON public.expenses FOR DELETE USING (auth.uid() = user_id);
 
@@ -215,13 +263,14 @@ CREATE POLICY "Users can view own study sessions" ON public.study_sessions FOR S
 DROP POLICY IF EXISTS "Users can create own study sessions" ON public.study_sessions;
 CREATE POLICY "Users can create own study sessions" ON public.study_sessions FOR INSERT WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can update own study sessions" ON public.study_sessions;
-CREATE POLICY "Users can update own study sessions" ON public.study_sessions FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Users can update own study sessions" ON public.study_sessions FOR UPDATE USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own study sessions" ON public.study_sessions;
-CREATE POLICY="Users can delete own study sessions" ON public.study_sessions FOR DELETE USING (auth.uid() = user_id);
+CREATE POLICY "Users can delete own study sessions" ON public.study_sessions FOR DELETE USING (auth.uid() = user_id);
 
 -- Community Messages Policies
 DROP POLICY IF EXISTS "Anyone can view messages" ON public.community_messages;
-CREATE POLICY "Anyone can view messages" ON public.community_messages FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Authenticated users can view messages" ON public.community_messages;
+CREATE POLICY "Authenticated users can view messages" ON public.community_messages FOR SELECT TO authenticated USING (auth.uid() IS NOT NULL);
 DROP POLICY IF EXISTS "Authenticated users can send messages" ON public.community_messages;
 CREATE POLICY "Authenticated users can send messages" ON public.community_messages FOR INSERT TO authenticated WITH CHECK (auth.uid() = user_id);
 DROP POLICY IF EXISTS "Users can delete own messages" ON public.community_messages;

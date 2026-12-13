@@ -41,8 +41,11 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <CommandDialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <CommandInput placeholder="Type a command or search sections (e.g., 'tasks', 'cgpa', 'dark')..." />
-      <CommandList className="max-h-[350px] overflow-y-auto">
+      <CommandInput
+        placeholder="Type a command or search sections..."
+        className="text-base sm:text-sm"
+      />
+      <CommandList className="max-h-[60dvh] sm:max-h-[350px] overflow-y-auto">
         <CommandEmpty>No results found.</CommandEmpty>
         
         <CommandGroup heading="Navigation">

@@ -1,9 +1,8 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -12,24 +11,32 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import CurrencySelector from './CurrencySelector';
-import { 
-  Plus, 
-  DollarSign, 
-  ShoppingCart, 
-  Home, 
-  Car, 
-  Utensils, 
-  Gamepad2, 
+import {
+  Plus,
+  DollarSign,
+  ShoppingCart,
+  Home,
+  Car,
+  Utensils,
+  Gamepad2,
   GraduationCap,
   Edit,
   Trash2,
   TrendingUp,
   TrendingDown,
-  Calendar,
   PieChart,
-  Wallet,
-  IndianRupee
+  IndianRupee,
 } from 'lucide-react';
+import { encryptField, decryptField } from '@/lib/crypto';
+import { secureStorage } from '@/lib/secureStorage';
+import { getCurrencySymbol } from '@/lib/currency';
+import {
+  budgetCategorySchema,
+  budgetSchema,
+  expenseSchema,
+  isValidHexColor,
+  getFirstZodError,
+} from '@/lib/validation';
 
 interface BudgetCategory {
   id: string;
@@ -37,8 +44,8 @@ interface BudgetCategory {
   color: string;
   icon: string;
   user_id: string;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 interface Budget {
@@ -49,8 +56,8 @@ interface Budget {
   period: string;
   start_date: string;
   end_date: string;
-  created_at: string;
-  updated_at: string;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 interface Expense {
@@ -60,9 +67,9 @@ interface Expense {
   amount: number;
   description: string;
   date: string;
-  receipt_url?: string;
-  created_at: string;
-  updated_at: string;
+  receipt_url?: string | null;
+  created_at: string | null;
+  updated_at: string | null;
 }
 
 interface BudgetManagerProps {
@@ -95,8 +102,8 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
 
   const [categoryForm, setCategoryForm] = useState({
     name: '',
-    color: '#3B82F6',
-    icon: 'DollarSign'
+    color: '#4F46E5',
+    icon: 'DollarSign',
   });
 
   const [budgetForm, setBudgetForm] = useState({
@@ -104,45 +111,17 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
     amount: '',
     period: 'monthly',
     start_date: '',
-    end_date: ''
+    end_date: '',
   });
 
   const [expenseForm, setExpenseForm] = useState({
     category_id: '',
     amount: '',
     description: '',
-    date: new Date().toISOString().split('T')[0]
+    date: new Date().toISOString().split('T')[0],
   });
 
-  useEffect(() => {
-    fetchCategories();
-    fetchBudgets();
-    fetchExpenses();
-    
-    // Load saved currency
-    const savedCurrency = localStorage.getItem('currency');
-    if (savedCurrency) {
-      setCurrency(savedCurrency);
-    }
-  }, [userId]);
-
-  const getCurrencySymbol = () => {
-    const symbols: { [key: string]: string } = {
-      'USD': '$',
-      'INR': '₹',
-      'EUR': '€',
-      'GBP': '£',
-      'JPY': '¥'
-    };
-    return symbols[currency] || '$';
-  };
-
-  const handleCurrencyChange = (newCurrency: string) => {
-    setCurrency(newCurrency);
-    localStorage.setItem('currency', newCurrency);
-  };
-
-  const fetchCategories = async () => {
+  const fetchCategories = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('budget_categories')
@@ -152,13 +131,12 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
 
       if (error) throw error;
       setCategories(data || []);
-    } catch (error) {
-      console.error('Error fetching categories:', error);
+    } catch {
       toast.error('Failed to fetch categories');
     }
-  };
+  }, [userId]);
 
-  const fetchBudgets = async () => {
+  const fetchBudgets = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('budgets')
@@ -168,13 +146,12 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
 
       if (error) throw error;
       setBudgets(data || []);
-    } catch (error) {
-      console.error('Error fetching budgets:', error);
+    } catch {
       toast.error('Failed to fetch budgets');
     }
-  };
+  }, [userId]);
 
-  const fetchExpenses = async () => {
+  const fetchExpenses = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('expenses')
@@ -183,56 +160,106 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
         .order('date', { ascending: false });
 
       if (error) throw error;
-      setExpenses(data || []);
-    } catch (error) {
-      console.error('Error fetching expenses:', error);
+
+      const decrypted = await Promise.all(
+        (data || []).map(async (expense) => ({
+          ...expense,
+          description: await decryptField(
+            expense.description,
+            userId,
+            'expenses:description'
+          ),
+        }))
+      );
+      setExpenses(decrypted);
+    } catch {
       toast.error('Failed to fetch expenses');
     }
+  }, [userId]);
+
+  useEffect(() => {
+    fetchCategories();
+    fetchBudgets();
+    fetchExpenses();
+
+    secureStorage.getItem('currency').then((savedCurrency) => {
+      if (savedCurrency) {
+        setCurrency(savedCurrency);
+      }
+    });
+  }, [fetchCategories, fetchBudgets, fetchExpenses]);
+
+  const currencySymbol = getCurrencySymbol(currency);
+
+  const handleCurrencyChange = (newCurrency: string) => {
+    setCurrency(newCurrency);
+    void secureStorage.setItem('currency', newCurrency);
   };
 
   const handleAddCategory = async () => {
+    const parsed = budgetCategorySchema.safeParse(categoryForm);
+    if (!parsed.success) {
+      toast.error(getFirstZodError(parsed.error));
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('budget_categories')
-        .insert([{
-          ...categoryForm,
-          user_id: userId
-        }])
+        .insert([
+          {
+            name: parsed.data.name,
+            color: parsed.data.color,
+            icon: parsed.data.icon,
+            user_id: userId,
+          },
+        ])
         .select();
 
       if (error) throw error;
-
-      setCategories([data[0], ...categories]);
-      setCategoryForm({ name: '', color: '#3B82F6', icon: 'DollarSign' });
+      if (data?.[0]) {
+        setCategories((prev) => [data[0], ...prev]);
+      }
+      setCategoryForm({ name: '', color: '#4F46E5', icon: 'DollarSign' });
       setIsAddingCategory(false);
       toast.success('Category added successfully');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error adding category:', error);
+    } catch {
       toast.error('Failed to add category');
     }
   };
 
   const handleAddBudget = async () => {
+    const parsed = budgetSchema.safeParse(budgetForm);
+    if (!parsed.success) {
+      toast.error(getFirstZodError(parsed.error));
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('budgets')
-        .insert([{
-          ...budgetForm,
-          amount: parseFloat(budgetForm.amount),
-          user_id: userId
-        }])
+        .insert([
+          {
+            category_id: parsed.data.category_id,
+            amount: parsed.data.amount,
+            period: parsed.data.period,
+            start_date: parsed.data.start_date,
+            end_date: parsed.data.end_date,
+            user_id: userId,
+          },
+        ])
         .select();
 
       if (error) throw error;
-
-      setBudgets([data[0], ...budgets]);
+      if (data?.[0]) {
+        setBudgets((prev) => [data[0], ...prev]);
+      }
       setBudgetForm({ category_id: '', amount: '', period: 'monthly', start_date: '', end_date: '' });
       setIsAddingBudget(false);
       toast.success('Budget added successfully');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error adding budget:', error);
+    } catch {
       toast.error('Failed to add budget');
     }
   };
@@ -243,7 +270,7 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
       amount: budget.amount.toString(),
       period: budget.period,
       start_date: budget.start_date,
-      end_date: budget.end_date
+      end_date: budget.end_date,
     });
     setEditingBudgetId(budget.id);
     setIsEditingBudget(true);
@@ -252,26 +279,36 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
   const handleUpdateBudget = async () => {
     if (!editingBudgetId) return;
 
+    const parsed = budgetSchema.safeParse(budgetForm);
+    if (!parsed.success) {
+      toast.error(getFirstZodError(parsed.error));
+      return;
+    }
+
     try {
       const { data, error } = await supabase
         .from('budgets')
         .update({
-          ...budgetForm,
-          amount: parseFloat(budgetForm.amount)
+          category_id: parsed.data.category_id,
+          amount: parsed.data.amount,
+          period: parsed.data.period,
+          start_date: parsed.data.start_date,
+          end_date: parsed.data.end_date,
         })
         .eq('id', editingBudgetId)
+        .eq('user_id', userId)
         .select();
 
       if (error) throw error;
-
-      setBudgets(budgets.map(b => b.id === editingBudgetId ? data[0] : b));
+      if (data?.[0]) {
+        setBudgets((prev) => prev.map((b) => (b.id === editingBudgetId ? data[0] : b)));
+      }
       setBudgetForm({ category_id: '', amount: '', period: 'monthly', start_date: '', end_date: '' });
       setIsEditingBudget(false);
       setEditingBudgetId(null);
       toast.success('Budget updated successfully');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error updating budget:', error);
+    } catch {
       toast.error('Failed to update budget');
     }
   };
@@ -281,39 +318,63 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
       const { error } = await supabase
         .from('budgets')
         .delete()
-        .eq('id', budgetId);
+        .eq('id', budgetId)
+        .eq('user_id', userId);
 
       if (error) throw error;
-
-      setBudgets(budgets.filter(b => b.id !== budgetId));
+      setBudgets((prev) => prev.filter((b) => b.id !== budgetId));
       toast.success('Budget deleted successfully');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error deleting budget:', error);
+    } catch {
       toast.error('Failed to delete budget');
     }
   };
 
   const handleAddExpense = async () => {
+    const parsed = expenseSchema.safeParse(expenseForm);
+    if (!parsed.success) {
+      toast.error(getFirstZodError(parsed.error));
+      return;
+    }
+
     try {
+      const encryptedDescription = await encryptField(
+        parsed.data.description,
+        userId,
+        'expenses:description'
+      );
+
       const { data, error } = await supabase
         .from('expenses')
-        .insert([{
-          ...expenseForm,
-          amount: parseFloat(expenseForm.amount),
-          user_id: userId
-        }])
+        .insert([
+          {
+            category_id: parsed.data.category_id,
+            amount: parsed.data.amount,
+            description: encryptedDescription,
+            date: parsed.data.date,
+            user_id: userId,
+          },
+        ])
         .select();
 
       if (error) throw error;
-
-      setExpenses([data[0], ...expenses]);
-      setExpenseForm({ category_id: '', amount: '', description: '', date: new Date().toISOString().split('T')[0] });
+      if (data?.[0]) {
+        const plainRecord: Expense = {
+          ...data[0],
+          description: parsed.data.description,
+        };
+        setExpenses((prev) => [plainRecord, ...prev]);
+      }
+      setExpenseForm({
+        category_id: '',
+        amount: '',
+        description: '',
+        date: new Date().toISOString().split('T')[0],
+      });
       setIsAddingExpense(false);
-      toast.success('Expense added successfully');
+      toast.success('Expense encrypted & added');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error adding expense:', error);
+    } catch {
       toast.error('Failed to add expense');
     }
   };
@@ -323,183 +384,222 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
       const { error } = await supabase
         .from('expenses')
         .delete()
-        .eq('id', expenseId);
+        .eq('id', expenseId)
+        .eq('user_id', userId);
 
       if (error) throw error;
-
-      setExpenses(expenses.filter(e => e.id !== expenseId));
+      setExpenses((prev) => prev.filter((e) => e.id !== expenseId));
       toast.success('Expense deleted successfully');
       onStatsUpdate();
-    } catch (error) {
-      console.error('Error deleting expense:', error);
+    } catch {
       toast.error('Failed to delete expense');
     }
   };
 
   const getBudgetProgress = (categoryId: string) => {
-    const budget = budgets.find(b => b.category_id === categoryId);
+    const budget = budgets.find((b) => b.category_id === categoryId);
     if (!budget) return { spent: 0, total: 0, percentage: 0 };
 
     const spent = expenses
-      .filter(e => e.category_id === categoryId)
-      .reduce((sum, e) => sum + e.amount, 0);
+      .filter((e) => e.category_id === categoryId)
+      .reduce((sum, e) => sum + Number(e.amount), 0);
 
-    const percentage = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
-    
-    return { spent, total: budget.amount, percentage };
+    const percentage = budget.amount > 0 ? Math.min(100, (spent / budget.amount) * 100) : 0;
+    const rawPercentage = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
+
+    return { spent, total: budget.amount, percentage, rawPercentage };
   };
 
   const getCategoryIcon = (iconName: string) => {
-    const IconComponent = iconMap[iconName as keyof typeof iconMap] || DollarSign;
-    return IconComponent;
+    return iconMap[iconName as keyof typeof iconMap] || DollarSign;
   };
 
-  const totalBudget = budgets.reduce((sum, b) => sum + b.amount, 0);
-  const totalSpent = expenses.reduce((sum, e) => sum + e.amount, 0);
+  const safeColor = (color: string | undefined) =>
+    color && isValidHexColor(color) ? color : '#4F46E5';
+
+  const totalBudget = budgets.reduce((sum, b) => sum + Number(b.amount), 0);
+  const totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
   const totalRemaining = totalBudget - totalSpent;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       {/* Header & Currency Selector */}
-      <div className="flex justify-between items-center">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
         <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-slate-100">
             Budget & Expense Manager
           </h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Track student monthly budgets, expenses, and category balances
+          <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400">
+            Track student monthly budgets, encrypted expenses, and category balances
           </p>
         </div>
         <CurrencySelector currency={currency} onCurrencyChange={handleCurrencyChange} />
       </div>
 
       {/* Summary Cards */}
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+      <div className="grid gap-3 sm:gap-4 sm:grid-cols-3">
+        <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827]">
           <CardContent className="p-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Budget</p>
-                <p className="text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1">
-                  {getCurrencySymbol()}{totalBudget.toFixed(2)}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Total Budget
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 truncate">
+                  {currencySymbol}
+                  {totalBudget.toFixed(2)}
                 </p>
               </div>
-              <div className="h-12 w-12 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center">
-                <PieChart className="h-6 w-6 text-indigo-600 dark:text-indigo-400" />
+              <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 bg-indigo-50 dark:bg-indigo-950/60 rounded-xl flex items-center justify-center">
+                <PieChart className="h-5 w-5 sm:h-6 sm:w-6 text-indigo-600 dark:text-indigo-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+        <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827]">
           <CardContent className="p-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Total Spent</p>
-                <p className="text-3xl font-extrabold text-red-600 dark:text-red-400 mt-1">
-                  {getCurrencySymbol()}{totalSpent.toFixed(2)}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Total Spent
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-red-600 dark:text-red-400 mt-1 truncate">
+                  {currencySymbol}
+                  {totalSpent.toFixed(2)}
                 </p>
               </div>
-              <div className="h-12 w-12 bg-red-50 dark:bg-red-950/60 rounded-xl flex items-center justify-center">
-                <TrendingDown className="h-6 w-6 text-red-600 dark:text-red-400" />
+              <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 bg-red-50 dark:bg-red-950/60 rounded-xl flex items-center justify-center">
+                <TrendingDown className="h-5 w-5 sm:h-6 sm:w-6 text-red-600 dark:text-red-400" />
               </div>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="card-corporate p-6 bg-white dark:bg-[#111827]">
+        <Card className="card-corporate p-4 sm:p-6 bg-white dark:bg-[#111827]">
           <CardContent className="p-0">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Remaining Balance</p>
-                <p className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1">
-                  {getCurrencySymbol()}{totalRemaining.toFixed(2)}
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Remaining Balance
+                </p>
+                <p className="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-1 truncate">
+                  {currencySymbol}
+                  {totalRemaining.toFixed(2)}
                 </p>
               </div>
-              <div className="h-12 w-12 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl flex items-center justify-center">
-                <TrendingUp className="h-6 w-6 text-emerald-600 dark:text-emerald-400" />
+              <div className="h-11 w-11 sm:h-12 sm:w-12 shrink-0 bg-emerald-50 dark:bg-emerald-950/60 rounded-xl flex items-center justify-center">
+                <TrendingUp className="h-5 w-5 sm:h-6 sm:w-6 text-emerald-600 dark:text-emerald-400" />
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4 h-12 rounded-xl bg-muted/50">
-          <TabsTrigger value="overview" className="rounded-lg font-medium">Overview</TabsTrigger>
-          <TabsTrigger value="categories" className="rounded-lg font-medium">Categories</TabsTrigger>
-          <TabsTrigger value="budgets" className="rounded-lg font-medium">Budgets</TabsTrigger>
-          <TabsTrigger value="expenses" className="rounded-lg font-medium">Expenses</TabsTrigger>
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-5">
+        <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4 h-auto p-1 gap-1 rounded-xl bg-muted/60">
+          <TabsTrigger value="overview" className="rounded-lg font-medium py-2 text-xs sm:text-sm">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="categories" className="rounded-lg font-medium py-2 text-xs sm:text-sm">
+            Categories
+          </TabsTrigger>
+          <TabsTrigger value="budgets" className="rounded-lg font-medium py-2 text-xs sm:text-sm">
+            Budgets
+          </TabsTrigger>
+          <TabsTrigger value="expenses" className="rounded-lg font-medium py-2 text-xs sm:text-sm">
+            Expenses
+          </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-6">
-          <div className="grid gap-6">
-            {categories.map(category => {
-              const progress = getBudgetProgress(category.id);
-              const IconComponent = getCategoryIcon(category.icon);
-              
-              return (
-                <Card key={category.id} className="hover:shadow-xl transition-all duration-300 bg-gradient-to-r from-background to-muted/20">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center space-x-4">
-                        <div 
-                          className="h-14 w-14 rounded-2xl flex items-center justify-center shadow-lg"
-                          style={{ backgroundColor: category.color }}
+        <TabsContent value="overview" className="space-y-4 sm:space-y-6">
+          <div className="grid gap-4">
+            {categories.length === 0 ? (
+              <Card className="p-8 text-center border-dashed">
+                <p className="text-sm text-muted-foreground">
+                  No budget categories yet. Switch to Categories to create one.
+                </p>
+              </Card>
+            ) : (
+              categories.map((category) => {
+                const progress = getBudgetProgress(category.id);
+                const IconComponent = getCategoryIcon(category.icon);
+                const pctDisplay = progress.rawPercentage ?? progress.percentage;
+
+                return (
+                  <Card
+                    key={category.id}
+                    className="hover:shadow-md transition-all duration-200"
+                  >
+                    <CardContent className="p-4 sm:p-6">
+                      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                        <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                          <div
+                            className="h-11 w-11 sm:h-14 sm:w-14 shrink-0 rounded-2xl flex items-center justify-center shadow-sm"
+                            style={{ backgroundColor: safeColor(category.color) }}
+                          >
+                            <IconComponent className="h-5 w-5 sm:h-7 sm:w-7 text-white" />
+                          </div>
+                          <div className="min-w-0">
+                            <h3 className="text-base sm:text-lg font-semibold truncate">
+                              {category.name}
+                            </h3>
+                            <p className="text-xs sm:text-sm text-muted-foreground">
+                              {currencySymbol}
+                              {progress.spent.toFixed(2)} of {currencySymbol}
+                              {progress.total.toFixed(2)}
+                            </p>
+                          </div>
+                        </div>
+                        <Badge
+                          variant={
+                            pctDisplay > 90
+                              ? 'destructive'
+                              : pctDisplay > 75
+                              ? 'default'
+                              : 'secondary'
+                          }
+                          className="text-xs sm:text-sm px-3 py-1 shrink-0"
                         >
-                          <IconComponent className="h-7 w-7 text-white" />
-                        </div>
-                        <div>
-                          <h3 className="text-lg font-semibold">{category.name}</h3>
-                          <p className="text-muted-foreground">
-                            {getCurrencySymbol()}{progress.spent.toFixed(2)} of {getCurrencySymbol()}{progress.total.toFixed(2)}
-                          </p>
-                        </div>
+                          {pctDisplay.toFixed(0)}%
+                        </Badge>
                       </div>
-                      <Badge 
-                        variant={progress.percentage > 90 ? "destructive" : progress.percentage > 75 ? "default" : "secondary"}
-                        className="text-sm px-3 py-1"
-                      >
-                        {progress.percentage.toFixed(0)}%
-                      </Badge>
-                    </div>
-                    <Progress value={progress.percentage} className="h-3 rounded-full" />
-                  </CardContent>
-                </Card>
-              );
-            })}
+                      <Progress value={progress.percentage} className="h-2.5 sm:h-3 rounded-full" />
+                    </CardContent>
+                  </Card>
+                );
+              })
+            )}
           </div>
         </TabsContent>
 
-        <TabsContent value="budgets" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold">Budget Plans</h3>
+        <TabsContent value="budgets" className="space-y-4 sm:space-y-6">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <h3 className="text-lg sm:text-xl font-semibold">Budget Plans</h3>
             <Dialog open={isAddingBudget} onOpenChange={setIsAddingBudget}>
               <DialogTrigger asChild>
-                <Button className="bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
-                  <Plus className="h-4 w-4 mr-2" />
+                <Button className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-10 text-xs sm:text-sm">
+                  <Plus className="h-4 w-4 mr-1.5" />
                   Add Budget
                 </Button>
               </DialogTrigger>
               <DialogContent className="max-w-md">
                 <DialogHeader>
                   <DialogTitle>Add Budget Plan</DialogTitle>
-                  <DialogDescription>
-                    Set a budget limit for a category
-                  </DialogDescription>
+                  <DialogDescription>Set a budget limit for a category</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div>
                     <Label htmlFor="budget-category">Category</Label>
                     <Select
                       value={budgetForm.category_id}
-                      onValueChange={(value) => setBudgetForm({...budgetForm, category_id: value})}
+                      onValueChange={(value) => setBudgetForm({ ...budgetForm, category_id: value })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-10">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {categories.map(category => (
+                        {categories.map((category) => (
                           <SelectItem key={category.id} value={category.id}>
                             {category.name}
                           </SelectItem>
@@ -508,23 +608,25 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="budget-amount">Amount ({getCurrencySymbol()})</Label>
+                    <Label htmlFor="budget-amount">Amount ({currencySymbol})</Label>
                     <Input
                       id="budget-amount"
                       type="number"
                       step="0.01"
+                      min="0.01"
                       value={budgetForm.amount}
-                      onChange={(e) => setBudgetForm({...budgetForm, amount: e.target.value})}
+                      onChange={(e) => setBudgetForm({ ...budgetForm, amount: e.target.value })}
                       placeholder="0.00"
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div>
                     <Label htmlFor="budget-period">Period</Label>
                     <Select
                       value={budgetForm.period}
-                      onValueChange={(value) => setBudgetForm({...budgetForm, period: value})}
+                      onValueChange={(value) => setBudgetForm({ ...budgetForm, period: value })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-10">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -534,14 +636,15 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <Label htmlFor="budget-start">Start Date</Label>
                       <Input
                         id="budget-start"
                         type="date"
                         value={budgetForm.start_date}
-                        onChange={(e) => setBudgetForm({...budgetForm, start_date: e.target.value})}
+                        onChange={(e) => setBudgetForm({ ...budgetForm, start_date: e.target.value })}
+                        className="h-10 text-base sm:text-sm"
                       />
                     </div>
                     <div>
@@ -550,11 +653,12 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                         id="budget-end"
                         type="date"
                         value={budgetForm.end_date}
-                        onChange={(e) => setBudgetForm({...budgetForm, end_date: e.target.value})}
+                        onChange={(e) => setBudgetForm({ ...budgetForm, end_date: e.target.value })}
+                        className="h-10 text-base sm:text-sm"
                       />
                     </div>
                   </div>
-                  <Button onClick={handleAddBudget} className="w-full">
+                  <Button onClick={handleAddBudget} className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white">
                     Add Budget
                   </Button>
                 </div>
@@ -562,29 +666,35 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
             </Dialog>
           </div>
 
-          <div className="grid gap-6">
-            {budgets.map(budget => {
-              const category = categories.find(c => c.id === budget.category_id);
+          <div className="grid gap-4">
+            {budgets.map((budget) => {
+              const category = categories.find((c) => c.id === budget.category_id);
               const progress = getBudgetProgress(budget.category_id);
-              
+              const pctDisplay = progress.rawPercentage ?? progress.percentage;
+
               return (
-                <Card key={budget.id} className="hover:shadow-lg transition-all duration-300">
-                  <CardContent className="p-6">
-                    <div className="flex items-center justify-between mb-4">
-                      <div>
-                        <h4 className="text-lg font-medium">{category?.name}</h4>
-                        <p className="text-muted-foreground">
-                          {getCurrencySymbol()}{budget.amount.toFixed(2)} {budget.period}
+                <Card key={budget.id} className="hover:shadow-md transition-all duration-200">
+                  <CardContent className="p-4 sm:p-6">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                      <div className="min-w-0">
+                        <h4 className="text-base sm:text-lg font-medium truncate">
+                          {category?.name || 'Uncategorized'}
+                        </h4>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                          {currencySymbol}
+                          {Number(budget.amount).toFixed(2)} {budget.period}
                         </p>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <Badge variant={progress.percentage > 90 ? "destructive" : "secondary"}>
-                          {progress.percentage.toFixed(0)}% used
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Badge variant={pctDisplay > 90 ? 'destructive' : 'secondary'}>
+                          {pctDisplay.toFixed(0)}% used
                         </Badge>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => handleEditBudget(budget)}
+                          aria-label="Edit budget"
+                          className="h-8 w-8 p-0"
                         >
                           <Edit className="h-4 w-4" />
                         </Button>
@@ -592,15 +702,18 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                           variant="ghost"
                           size="sm"
                           onClick={() => handleDeleteBudget(budget.id)}
-                          className="text-red-600 hover:text-red-700"
+                          aria-label="Delete budget"
+                          className="h-8 w-8 p-0 text-red-600 hover:text-red-700"
                         >
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       </div>
                     </div>
                     <Progress value={progress.percentage} className="mb-2 h-2" />
-                    <p className="text-sm text-muted-foreground">
-                      {getCurrencySymbol()}{progress.spent.toFixed(2)} spent of {getCurrencySymbol()}{budget.amount.toFixed(2)}
+                    <p className="text-xs sm:text-sm text-muted-foreground">
+                      {currencySymbol}
+                      {progress.spent.toFixed(2)} spent of {currencySymbol}
+                      {Number(budget.amount).toFixed(2)}
                     </p>
                   </CardContent>
                 </Card>
@@ -613,28 +726,28 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
             <DialogContent className="max-w-md">
               <DialogHeader>
                 <DialogTitle>Edit Budget Plan</DialogTitle>
-                <DialogDescription>
-                  Update your budget settings
-                </DialogDescription>
+                <DialogDescription>Update your budget settings</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <Label htmlFor="edit-budget-amount">Amount ({getCurrencySymbol()})</Label>
+                  <Label htmlFor="edit-budget-amount">Amount ({currencySymbol})</Label>
                   <Input
                     id="edit-budget-amount"
                     type="number"
                     step="0.01"
+                    min="0.01"
                     value={budgetForm.amount}
-                    onChange={(e) => setBudgetForm({...budgetForm, amount: e.target.value})}
+                    onChange={(e) => setBudgetForm({ ...budgetForm, amount: e.target.value })}
+                    className="h-10 text-base sm:text-sm"
                   />
                 </div>
                 <div>
                   <Label htmlFor="edit-budget-period">Period</Label>
                   <Select
                     value={budgetForm.period}
-                    onValueChange={(value) => setBudgetForm({...budgetForm, period: value})}
+                    onValueChange={(value) => setBudgetForm({ ...budgetForm, period: value })}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger className="h-10">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -644,14 +757,15 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                     </SelectContent>
                   </Select>
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <Label htmlFor="edit-budget-start">Start Date</Label>
                     <Input
                       id="edit-budget-start"
                       type="date"
                       value={budgetForm.start_date}
-                      onChange={(e) => setBudgetForm({...budgetForm, start_date: e.target.value})}
+                      onChange={(e) => setBudgetForm({ ...budgetForm, start_date: e.target.value })}
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -660,18 +774,22 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                       id="edit-budget-end"
                       type="date"
                       value={budgetForm.end_date}
-                      onChange={(e) => setBudgetForm({...budgetForm, end_date: e.target.value})}
+                      onChange={(e) => setBudgetForm({ ...budgetForm, end_date: e.target.value })}
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                 </div>
-                <div className="flex space-x-2">
-                  <Button onClick={handleUpdateBudget} className="flex-1">
+                <div className="flex gap-2">
+                  <Button
+                    onClick={handleUpdateBudget}
+                    className="flex-1 h-10 bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
                     Update Budget
                   </Button>
-                  <Button 
-                    variant="outline" 
+                  <Button
+                    variant="outline"
                     onClick={() => setIsEditingBudget(false)}
-                    className="flex-1"
+                    className="flex-1 h-10"
                   >
                     Cancel
                   </Button>
@@ -681,14 +799,13 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
           </Dialog>
         </TabsContent>
 
-        {/* Categories and Expenses tabs remain largely the same but with enhanced styling */}
-        <TabsContent value="categories" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold">Budget Categories</h3>
+        <TabsContent value="categories" className="space-y-4 sm:space-y-6">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <h3 className="text-lg sm:text-xl font-semibold">Budget Categories</h3>
             <Dialog open={isAddingCategory} onOpenChange={setIsAddingCategory}>
               <DialogTrigger asChild>
-                <Button className="bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
-                  <Plus className="h-4 w-4 mr-2" />
+                <Button className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-10 text-xs sm:text-sm">
+                  <Plus className="h-4 w-4 mr-1.5" />
                   Add Category
                 </Button>
               </DialogTrigger>
@@ -705,28 +822,30 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                     <Input
                       id="category-name"
                       value={categoryForm.name}
-                      onChange={(e) => setCategoryForm({...categoryForm, name: e.target.value})}
+                      onChange={(e) => setCategoryForm({ ...categoryForm, name: e.target.value })}
                       placeholder="e.g., Food, Transportation"
+                      maxLength={60}
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div>
                     <Label htmlFor="category-icon">Icon</Label>
                     <Select
                       value={categoryForm.icon}
-                      onValueChange={(value) => setCategoryForm({...categoryForm, icon: value})}
+                      onValueChange={(value) => setCategoryForm({ ...categoryForm, icon: value })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-10">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="DollarSign">💰 Money</SelectItem>
-                        <SelectItem value="IndianRupee">₹ Rupee</SelectItem>
-                        <SelectItem value="ShoppingCart">🛒 Shopping</SelectItem>
-                        <SelectItem value="Home">🏠 Home</SelectItem>
-                        <SelectItem value="Car">🚗 Transportation</SelectItem>
-                        <SelectItem value="Utensils">🍽️ Food</SelectItem>
-                        <SelectItem value="Gamepad2">🎮 Entertainment</SelectItem>
-                        <SelectItem value="GraduationCap">🎓 Education</SelectItem>
+                        <SelectItem value="DollarSign">Money</SelectItem>
+                        <SelectItem value="IndianRupee">Rupee</SelectItem>
+                        <SelectItem value="ShoppingCart">Shopping</SelectItem>
+                        <SelectItem value="Home">Home</SelectItem>
+                        <SelectItem value="Car">Transportation</SelectItem>
+                        <SelectItem value="Utensils">Food</SelectItem>
+                        <SelectItem value="Gamepad2">Entertainment</SelectItem>
+                        <SelectItem value="GraduationCap">Education</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -736,10 +855,14 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                       id="category-color"
                       type="color"
                       value={categoryForm.color}
-                      onChange={(e) => setCategoryForm({...categoryForm, color: e.target.value})}
+                      onChange={(e) => setCategoryForm({ ...categoryForm, color: e.target.value })}
+                      className="h-10"
                     />
                   </div>
-                  <Button onClick={handleAddCategory} className="w-full">
+                  <Button
+                    onClick={handleAddCategory}
+                    className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
                     Add Category
                   </Button>
                 </div>
@@ -747,23 +870,26 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
             </Dialog>
           </div>
 
-          <div className="grid gap-4">
-            {categories.map(category => {
+          <div className="grid gap-3 sm:gap-4">
+            {categories.map((category) => {
               const IconComponent = getCategoryIcon(category.icon);
               return (
-                <Card key={category.id} className="hover:shadow-lg transition-all duration-300">
+                <Card key={category.id} className="hover:shadow-md transition-all duration-200">
                   <CardContent className="flex items-center justify-between p-4">
-                    <div className="flex items-center space-x-3">
-                      <div 
-                        className="h-12 w-12 rounded-xl flex items-center justify-center"
-                        style={{ backgroundColor: category.color }}
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div
+                        className="h-11 w-11 shrink-0 rounded-xl flex items-center justify-center"
+                        style={{ backgroundColor: safeColor(category.color) }}
                       >
-                        <IconComponent className="h-6 w-6 text-white" />
+                        <IconComponent className="h-5 w-5 text-white" />
                       </div>
-                      <div>
-                        <h4 className="font-medium">{category.name}</h4>
-                        <p className="text-sm text-muted-foreground">
-                          Created {new Date(category.created_at).toLocaleDateString()}
+                      <div className="min-w-0">
+                        <h4 className="font-medium truncate">{category.name}</h4>
+                        <p className="text-xs sm:text-sm text-muted-foreground">
+                          Created{' '}
+                          {category.created_at
+                            ? new Date(category.created_at).toLocaleDateString()
+                            : 'Recently'}
                         </p>
                       </div>
                     </div>
@@ -774,35 +900,35 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
           </div>
         </TabsContent>
 
-        <TabsContent value="expenses" className="space-y-6">
-          <div className="flex justify-between items-center">
-            <h3 className="text-xl font-semibold">Recent Expenses</h3>
+        <TabsContent value="expenses" className="space-y-4 sm:space-y-6">
+          <div className="flex flex-wrap justify-between items-center gap-3">
+            <h3 className="text-lg sm:text-xl font-semibold">Recent Expenses</h3>
             <Dialog open={isAddingExpense} onOpenChange={setIsAddingExpense}>
               <DialogTrigger asChild>
-                <Button className="bg-gradient-to-r from-primary to-purple-600 hover:from-primary/90 hover:to-purple-600/90">
-                  <Plus className="h-4 w-4 mr-2" />
+                <Button className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl h-10 text-xs sm:text-sm">
+                  <Plus className="h-4 w-4 mr-1.5" />
                   Add Expense
                 </Button>
               </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>Add Expense</DialogTitle>
-                  <DialogDescription>
-                    Record a new expense
-                  </DialogDescription>
+                  <DialogDescription>Record a new encrypted expense</DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4">
                   <div>
                     <Label htmlFor="expense-category">Category</Label>
                     <Select
                       value={expenseForm.category_id}
-                      onValueChange={(value) => setExpenseForm({...expenseForm, category_id: value})}
+                      onValueChange={(value) =>
+                        setExpenseForm({ ...expenseForm, category_id: value })
+                      }
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-10">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
-                        {categories.map(category => (
+                        {categories.map((category) => (
                           <SelectItem key={category.id} value={category.id}>
                             {category.name}
                           </SelectItem>
@@ -811,14 +937,16 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="expense-amount">Amount ({getCurrencySymbol()})</Label>
+                    <Label htmlFor="expense-amount">Amount ({currencySymbol})</Label>
                     <Input
                       id="expense-amount"
                       type="number"
                       step="0.01"
+                      min="0.01"
                       value={expenseForm.amount}
-                      onChange={(e) => setExpenseForm({...expenseForm, amount: e.target.value})}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
                       placeholder="0.00"
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -826,8 +954,12 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                     <Input
                       id="expense-description"
                       value={expenseForm.description}
-                      onChange={(e) => setExpenseForm({...expenseForm, description: e.target.value})}
+                      onChange={(e) =>
+                        setExpenseForm({ ...expenseForm, description: e.target.value })
+                      }
                       placeholder="What did you spend on?"
+                      maxLength={300}
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
                   <div>
@@ -836,10 +968,14 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
                       id="expense-date"
                       type="date"
                       value={expenseForm.date}
-                      onChange={(e) => setExpenseForm({...expenseForm, date: e.target.value})}
+                      onChange={(e) => setExpenseForm({ ...expenseForm, date: e.target.value })}
+                      className="h-10 text-base sm:text-sm"
                     />
                   </div>
-                  <Button onClick={handleAddExpense} className="w-full">
+                  <Button
+                    onClick={handleAddExpense}
+                    className="w-full h-10 bg-indigo-600 hover:bg-indigo-700 text-white"
+                  >
                     Add Expense
                   </Button>
                 </div>
@@ -848,35 +984,40 @@ const BudgetManager = ({ userId, onStatsUpdate }: BudgetManagerProps) => {
           </div>
 
           <div className="space-y-3">
-            {expenses.map(expense => {
-              const category = categories.find(c => c.id === expense.category_id);
+            {expenses.map((expense) => {
+              const category = categories.find((c) => c.id === expense.category_id);
               const IconComponent = getCategoryIcon(category?.icon || 'DollarSign');
-              
+
               return (
-                <Card key={expense.id} className="hover:shadow-lg transition-all duration-300">
-                  <CardContent className="flex items-center justify-between p-4">
-                    <div className="flex items-center space-x-3">
-                      <div 
-                        className="h-12 w-12 rounded-xl flex items-center justify-center"
-                        style={{ backgroundColor: category?.color || '#3B82F6' }}
+                <Card key={expense.id} className="hover:shadow-md transition-all duration-200">
+                  <CardContent className="flex items-center justify-between gap-3 p-4">
+                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                      <div
+                        className="h-10 w-10 sm:h-12 sm:w-12 shrink-0 rounded-xl flex items-center justify-center"
+                        style={{ backgroundColor: safeColor(category?.color) }}
                       >
-                        <IconComponent className="h-6 w-6 text-white" />
+                        <IconComponent className="h-5 w-5 sm:h-6 sm:w-6 text-white" />
                       </div>
-                      <div>
-                        <h4 className="font-medium">{expense.description}</h4>
-                        <p className="text-sm text-muted-foreground">
-                          {category?.name} • {new Date(expense.date).toLocaleDateString()}
+                      <div className="min-w-0">
+                        <h4 className="font-medium text-sm sm:text-base truncate">
+                          {expense.description}
+                        </h4>
+                        <p className="text-xs sm:text-sm text-muted-foreground truncate">
+                          {category?.name || 'General'} •{' '}
+                          {new Date(expense.date).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center space-x-3">
-                      <p className="font-semibold text-red-600">
-                        -{getCurrencySymbol()}{expense.amount.toFixed(2)}
+                    <div className="flex items-center gap-2 shrink-0">
+                      <p className="font-semibold text-sm sm:text-base text-red-600">
+                        -{currencySymbol}
+                        {Number(expense.amount).toFixed(2)}
                       </p>
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => handleDeleteExpense(expense.id)}
+                        aria-label="Delete expense"
                         className="h-8 w-8 text-muted-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-4 w-4" />

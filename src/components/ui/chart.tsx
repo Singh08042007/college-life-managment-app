@@ -65,9 +65,15 @@ const ChartContainer = React.forwardRef<
 })
 ChartContainer.displayName = "Chart"
 
+const SAFE_CHART_ID_REGEX = /^[a-zA-Z0-9_-]+$/
+const SAFE_CSS_COLOR_REGEX =
+  /^(#[0-9a-fA-F]{3,8}|(rgb|rgba|hsl|hsla)\([0-9.,%\s/+-]+\)|var\(--[a-zA-Z0-9_-]+\)|[a-zA-Z]+)$/
+
 const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
+  const safeId = SAFE_CHART_ID_REGEX.test(id) ? id : "chart-safe"
   const colorConfig = Object.entries(config).filter(
-    ([_, config]) => config.theme || config.color
+    ([key, itemConfig]) =>
+      SAFE_CHART_ID_REGEX.test(key) && (itemConfig.theme || itemConfig.color)
   )
 
   if (!colorConfig.length) {
@@ -80,14 +86,19 @@ const ChartStyle = ({ id, config }: { id: string; config: ChartConfig }) => {
         __html: Object.entries(THEMES)
           .map(
             ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
+${prefix} [data-chart=${safeId}] {
 ${colorConfig
   .map(([key, itemConfig]) => {
-    const color =
+    const rawColor =
       itemConfig.theme?.[theme as keyof typeof itemConfig.theme] ||
       itemConfig.color
-    return color ? `  --color-${key}: ${color};` : null
+    const safeColor =
+      rawColor && SAFE_CSS_COLOR_REGEX.test(rawColor.trim())
+        ? rawColor.trim()
+        : null
+    return safeColor ? `  --color-${key}: ${safeColor};` : null
   })
+  .filter(Boolean)
   .join("\n")}
 }
 `
