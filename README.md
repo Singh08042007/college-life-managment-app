@@ -16,7 +16,7 @@
 
   <br />
 
-  [Live App (`campus.deepindersingh.me`)](https://campus.deepindersingh.me/) • [Features](#-key-features) • [Security & Encryption](#-security--encryption-architecture) • [Mobile & PWA](#-mobile-first--pwa-experience) • [Tech Stack](#-tech-stack) • [Getting Started](#-getting-started) • [Project Structure](#-project-structure)
+  [Live App (`campus.deepindersingh.me`)](https://campus.deepindersingh.me/) • [Features](#key-features) • [Architecture](#architecture--data-flow) • [Security & Encryption](#security--encryption-architecture) • [Mobile & PWA](#mobile-first--pwa-experience) • [Tech Stack](#tech-stack) • [Getting Started](#getting-started) • [Project Structure](#project-structure)
 
 </div>
 
@@ -42,6 +42,184 @@
 | **Campus Community Chat** | Real-time authenticated channel via Supabase Realtime with client-side burst rate limiting and message deletion. |
 | **Command Palette (`Cmd/Ctrl + K`)** | Instant keyboard navigation across all tabs, quick actions, theme switching, and sign-out. |
 | **Profile & Security Center** | Encrypted student PII, Canvas-compressed avatar uploads, live password updater, one-click legacy record encryption, and global session revocation. |
+
+---
+
+## Architecture & Data Flow
+
+### 1. High-Level System Architecture
+
+```mermaid
+flowchart TD
+  User["Student Browser / Installed PWA"]
+
+  subgraph Edge["Edge & Offline Delivery"]
+    Vercel["Vercel CDN + Security Headers (CSP, HSTS, X-Frame-Options)"]
+    SW["Service Worker (campus-nexus-v2 static cache)"]
+  end
+
+  subgraph Client["React 18 + Vite + Tailwind Client"]
+    subgraph Modules["Feature Modules"]
+      Overview["Overview & Recharts Analytics"]
+      Academics["Tasks, Courses & CGPA Simulator"]
+      Productivity["Budget Manager & Pomodoro Hub"]
+      Chat["Campus Community Chat"]
+      SecurityUI["Profile & Security Center"]
+    end
+
+    subgraph SecurityCore["Client Security Core"]
+      Zod["Zod Schemas, Sanitizer & Canvas Avatar Strip"]
+      Crypto["AES-256-GCM Field Crypto (PBKDF2 310k iters)"]
+      Vault["IndexedDB Keystore -> Encrypted localStorage"]
+    end
+  end
+
+  subgraph Backend["Supabase Cloud Backend"]
+    Auth["Supabase Auth (PKCE Flow)"]
+    DB["PostgreSQL + Strict RLS & CHECK Constraints"]
+    RT["Supabase Realtime (WebSockets)"]
+  end
+
+  User --> Vercel --> Client
+  User <--> SW
+  Modules --> Zod --> Crypto --> DB
+  Modules --> Auth
+  Chat <--> RT
+  Auth <--> Vault
+```
+
+### 2. Client-Side AES-256-GCM Encryption & Token Vault Flow
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant U as Student UI
+  participant V as Zod Validator
+  participant K as PBKDF2 / AES-256-GCM (crypto.ts)
+  participant IDB as IndexedDB + localStorage Vault
+  participant SB as Supabase Postgres (RLS)
+
+  Note over U,IDB: Session Token Protection
+  SB-->>IDB: PKCE Session Tokens
+  IDB->>IDB: Encrypt with non-extractable AES-256-GCM key ("enc:ls:v1:")
+
+  Note over U,SB: Encrypted Write Path
+  U->>V: Submit Task / Profile PII / Expense / Study Note
+  V->>K: Sanitized & schema-validated payload
+  K->>K: Derive per-user CryptoKey (SHA-256, 310,000 iters)
+  K->>K: Generate 96-bit IV + AAD ("userId:table:field")
+  K->>SB: Store "enc:v1:<iv>.<ciphertext>" (RLS auth.uid() check)
+
+  Note over U,SB: Authenticated Read Path
+  SB-->>K: Return stored row (encrypted or legacy plaintext)
+  alt Prefix starts with "enc:v1:"
+    K->>K: Verify GCM tag + AAD & decrypt in browser
+  else Legacy plaintext row
+    K-->>U: Pass through transparently (upgradeable in 1 click)
+  end
+  K-->>U: Render plaintext in UI
+```
+
+### 3. Relational Database Schema (PostgreSQL + RLS)
+
+```mermaid
+erDiagram
+  AUTH_USERS ||--|| PROFILES : "1:1 (handle_new_user)"
+  AUTH_USERS ||--o{ COURSES : "owns"
+  AUTH_USERS ||--o{ TASKS : "owns"
+  AUTH_USERS ||--o{ STUDY_SESSIONS : "logs"
+  AUTH_USERS ||--o{ BUDGET_CATEGORIES : "defines"
+  AUTH_USERS ||--o{ BUDGETS : "sets"
+  AUTH_USERS ||--o{ EXPENSES : "records"
+  AUTH_USERS ||--o{ COMMUNITY_MESSAGES : "posts"
+  BUDGET_CATEGORIES ||--o{ BUDGETS : "cascades"
+  BUDGET_CATEGORIES ||--o{ EXPENSES : "categorizes"
+
+  PROFILES {
+    uuid id PK
+    text full_name
+    text student_id "AES-256-GCM"
+    text phone "AES-256-GCM"
+    text address "AES-256-GCM"
+    text bio "AES-256-GCM"
+    decimal gpa
+    text avatar_url
+  }
+
+  TASKS {
+    uuid id PK
+    uuid user_id FK
+    text title "AES-256-GCM"
+    text description "AES-256-GCM"
+    date due_date
+    text priority
+    text status
+  }
+
+  COURSES {
+    uuid id PK
+    uuid user_id FK
+    text code
+    text name
+    int credits
+    text description "AES-256-GCM"
+  }
+
+  BUDGET_CATEGORIES {
+    uuid id PK
+    uuid user_id FK
+    text name
+    text color
+    text icon
+  }
+
+  BUDGETS {
+    uuid id PK
+    uuid user_id FK
+    uuid category_id FK
+    decimal amount
+    text period
+    date start_date
+    date end_date
+  }
+
+  EXPENSES {
+    uuid id PK
+    uuid user_id FK
+    uuid category_id FK
+    decimal amount
+    text description "AES-256-GCM"
+    date date
+  }
+
+  STUDY_SESSIONS {
+    uuid id PK
+    uuid user_id FK
+    date date
+    int duration_minutes
+    text notes "AES-256-GCM"
+  }
+
+  COMMUNITY_MESSAGES {
+    uuid id PK
+    uuid user_id FK
+    text user_name
+    text message
+  }
+```
+
+### 4. Automated Uptime Monitor & Keep-Alive Pipeline
+
+```mermaid
+flowchart LR
+  Trigger["GitHub Actions (cron every 3h / Manual Run)"] --> Site["Check campus.deepindersingh.me (HTTP 200 + Title)"]
+  Site --> AuthHealth["Ping Supabase /auth/v1/health"]
+  AuthHealth --> RestPing["Ping Supabase /rest/v1/profiles (RLS-safe query)"]
+  RestPing --> Summary["Write Latency & Status Table to Step Summary"]
+  RestPing -->|Any check fails| Alert["Fail Run & Trigger GitHub Notification"]
+  Summary --> Prune["Auto-Prune Old Runs (Keep Latest 5 via GITHUB_TOKEN)"]
+  Alert --> Prune
+```
 
 ---
 
@@ -149,7 +327,7 @@ Campus Nexus follows a defense-in-depth security model across the browser, netwo
 ```text
 college-life-managment-app/
 ├── .github/workflows/
-│   └── keep-alive.yml                             # Scheduled Supabase keep-alive ping (uses GitHub Secrets)
+│   └── keep-alive.yml                             # 3h Uptime Monitor, Supabase keep-alive & run auto-pruner
 ├── public/
 │   ├── campus-nexus-logo.png                      # 512x512 light-theme minimalistic PNG logo
 │   ├── logo.png                                   # 512x512 logo copy
