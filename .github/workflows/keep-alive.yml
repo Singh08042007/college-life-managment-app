@@ -1,35 +1,117 @@
-name: Supabase Keep-Alive Ping
+name: Uptime Monitor & Supabase Keep-Alive
 
 on:
   schedule:
-    # Runs every day at 00:00 UTC to ensure Supabase free project never pauses
-    - cron: '0 0 * * *'
-  workflow_dispatch: # Allows manual trigger from GitHub Actions tab
+    # Runs every 3 hours (8x daily) to monitor live site uptime and prevent Supabase free-tier pausing
+    - cron: '0 */3 * * *'
+  workflow_dispatch: # Allows one-click manual trigger from GitHub Actions tab
+
+permissions:
+  contents: read
+
+concurrency:
+  group: uptime-keep-alive
+  cancel-in-progress: true
 
 jobs:
-  ping-supabase:
+  uptime-and-keep-alive:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Ping Supabase REST API
+      - name: Initialize Uptime Summary
         run: |
-          SUPABASE_URL="${{ secrets.VITE_SUPABASE_URL }}"
-          SUPABASE_KEY="${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}"
+          {
+            echo "## Campus Nexus Uptime & Keep-Alive Report"
+            echo ""
+            echo "| Service | Endpoint | Status | HTTP | Latency |"
+            echo "| :--- | :--- | :--- | :---: | :---: |"
+          } >> "$GITHUB_STEP_SUMMARY"
 
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
-            echo "ERROR: Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY in GitHub Actions Secrets."
+      - name: Check Live Website Uptime
+        run: |
+          SITE_URL="https://campus.deepindersingh.me/"
+          BODY_FILE="$(mktemp)"
+          trap 'rm -f "$BODY_FILE"' EXIT
+
+          META=$(curl -sS -L --connect-timeout 10 --max-time 25 --retry 2 --retry-delay 3 \
+            -o "$BODY_FILE" -w "%{http_code} %{time_total}" "$SITE_URL") || {
+            echo "| Website | $SITE_URL | DOWN (Connection Error) | - | - |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Website check failed to connect to $SITE_URL"
+            exit 1
+          }
+
+          HTTP_CODE=$(echo "$META" | awk '{print $1}')
+          LATENCY=$(echo "$META" | awk '{print $2}')
+
+          if [ "$HTTP_CODE" -eq 200 ] && grep -qi "Campus Nexus" "$BODY_FILE"; then
+            echo "| Website | $SITE_URL | UP | $HTTP_CODE | ${LATENCY}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "Live website is UP (HTTP $HTTP_CODE, ${LATENCY}s)"
+          else
+            echo "| Website | $SITE_URL | DOWN | $HTTP_CODE | ${LATENCY}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Live website check failed (HTTP $HTTP_CODE, expected 200 with Campus Nexus content)"
             exit 1
           fi
 
-          echo "Sending automated keep-alive ping to Supabase..."
-          RESPONSE=$(curl -s -w "%{http_code}" -o /dev/null \
-            -H "apikey: $SUPABASE_KEY" \
-            -H "Authorization: Bearer $SUPABASE_KEY" \
-            "$SUPABASE_URL/rest/v1/")
+      - name: Ping Supabase Keep-Alive (Auth Health & REST API)
+        env:
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            {
+              echo "| Supabase Auth | (not configured) | FAILED (Missing Secrets) | - | - |"
+              echo "| Supabase REST | (not configured) | FAILED (Missing Secrets) | - | - |"
+              echo ""
+              echo "> **Action Required:** Add \`VITE_SUPABASE_URL\` and \`VITE_SUPABASE_PUBLISHABLE_KEY\` in **Settings -> Secrets and variables -> Actions**."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Missing VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY in GitHub Actions Secrets."
+            exit 1
+          fi
 
-          echo "HTTP Status Response: $RESPONSE"
-          if [ "$RESPONSE" -eq 200 ] || [ "$RESPONSE" -eq 204 ]; then
-            echo "Successfully pinged Supabase! Project is active."
+          BASE_URL="${SUPABASE_URL%/}"
+          CURL_HEADERS=(-H "apikey: $SUPABASE_KEY")
+          case "$SUPABASE_KEY" in
+            eyJ*)
+              CURL_HEADERS+=(-H "Authorization: Bearer $SUPABASE_KEY")
+              ;;
+          esac
+
+          AUTH_META=$(curl -sS --connect-timeout 10 --max-time 25 --retry 2 --retry-delay 3 \
+            -o /dev/null -w "%{http_code} %{time_total}" \
+            "${CURL_HEADERS[@]}" \
+            "$BASE_URL/auth/v1/health") || AUTH_META="000 -"
+
+          AUTH_CODE=$(echo "$AUTH_META" | awk '{print $1}')
+          AUTH_LAT=$(echo "$AUTH_META" | awk '{print $2}')
+
+          REST_META=$(curl -sS --connect-timeout 10 --max-time 25 --retry 2 --retry-delay 3 \
+            -o /dev/null -w "%{http_code} %{time_total}" \
+            "${CURL_HEADERS[@]}" \
+            "$BASE_URL/rest/v1/") || REST_META="000 -"
+
+          REST_CODE=$(echo "$REST_META" | awk '{print $1}')
+          REST_LAT=$(echo "$REST_META" | awk '{print $2}')
+
+          FAILED=0
+
+          if [ "$AUTH_CODE" -eq 200 ] || [ "$AUTH_CODE" -eq 204 ]; then
+            echo "| Supabase Auth | /auth/v1/health | UP | $AUTH_CODE | ${AUTH_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "Supabase Auth Health OK (HTTP $AUTH_CODE, ${AUTH_LAT}s)"
           else
-            echo "Ping failed with status $RESPONSE."
+            echo "| Supabase Auth | /auth/v1/health | DOWN | $AUTH_CODE | ${AUTH_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Supabase Auth health check failed with HTTP $AUTH_CODE"
+            FAILED=1
+          fi
+
+          if [ "$REST_CODE" -eq 200 ] || [ "$REST_CODE" -eq 204 ]; then
+            echo "| Supabase REST | /rest/v1/ | UP | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "Supabase REST Keep-Alive OK (HTTP $REST_CODE, ${REST_LAT}s)"
+          else
+            echo "| Supabase REST | /rest/v1/ | DOWN | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "::error::Supabase REST keep-alive failed with HTTP $REST_CODE"
+            FAILED=1
+          fi
+
+          if [ "$FAILED" -ne 0 ]; then
             exit 1
           fi
