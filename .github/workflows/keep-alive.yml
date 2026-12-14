@@ -68,6 +68,8 @@ jobs:
             exit 1
           fi
 
+          SUPABASE_URL=$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]"' )
+          SUPABASE_KEY=$(printf '%s' "$SUPABASE_KEY" | tr -d '[:space:]"' )
           BASE_URL="${SUPABASE_URL%/}"
           CURL_HEADERS=(-H "apikey: $SUPABASE_KEY")
           case "$SUPABASE_KEY" in
@@ -87,7 +89,7 @@ jobs:
           REST_META=$(curl -sS --connect-timeout 10 --max-time 25 --retry 2 --retry-delay 3 \
             -o /dev/null -w "%{http_code} %{time_total}" \
             "${CURL_HEADERS[@]}" \
-            "$BASE_URL/rest/v1/") || REST_META="000 -"
+            "$BASE_URL/rest/v1/profiles?select=id&limit=1") || REST_META="000 -"
 
           REST_CODE=$(echo "$REST_META" | awk '{print $1}')
           REST_LAT=$(echo "$REST_META" | awk '{print $2}')
@@ -104,10 +106,10 @@ jobs:
           fi
 
           if [ "$REST_CODE" -eq 200 ] || [ "$REST_CODE" -eq 204 ]; then
-            echo "| Supabase REST | /rest/v1/ | UP | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Supabase REST | /rest/v1/profiles | UP | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
             echo "Supabase REST Keep-Alive OK (HTTP $REST_CODE, ${REST_LAT}s)"
           else
-            echo "| Supabase REST | /rest/v1/ | DOWN | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| Supabase REST | /rest/v1/profiles | DOWN | $REST_CODE | ${REST_LAT}s |" >> "$GITHUB_STEP_SUMMARY"
             echo "::error::Supabase REST keep-alive failed with HTTP $REST_CODE"
             FAILED=1
           fi
