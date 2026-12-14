@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: uptime-keep-alive
@@ -117,3 +118,44 @@ jobs:
           if [ "$FAILED" -ne 0 ]; then
             exit 1
           fi
+
+      - name: Prune Old Workflow Runs (Keep Latest 5)
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          KEEP_COMPLETED=4
+          DELETED=0
+          LOOP=0
+
+          while [ "$LOOP" -lt 10 ]; do
+            LOOP=$((LOOP + 1))
+            RESPONSE=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs?status=completed&per_page=100&page=1")
+
+            RUN_IDS=$(echo "$RESPONSE" | jq -r --argjson run_id "$GITHUB_RUN_ID" --argjson skip "$KEEP_COMPLETED" '
+              [(.workflow_runs // [])[] | select(.id != $run_id) | .id]
+              | .[$skip:]
+              | .[]
+            ')
+
+            if [ -z "$RUN_IDS" ]; then
+              break
+            fi
+
+            for ID in $RUN_IDS; do
+              STATUS=$(curl -sS -o /dev/null -w "%{http_code}" -X DELETE \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${ID}")
+              if [ "$STATUS" -eq 204 ]; then
+                DELETED=$((DELETED + 1))
+              fi
+            done
+          done
+
+          echo "Pruned ${DELETED} old workflow run(s) (kept latest 5)."
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "Pruned **${DELETED}** old workflow run(s) (keeping latest 5)." >> "$GITHUB_STEP_SUMMARY"
